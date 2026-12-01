@@ -13,7 +13,7 @@ export function blankSet(title = 'Untitled set'): StudySet {
   const now = Date.now()
   return {
     id: uid(), title, description: '', subject: '', folderId: null,
-    cards: [blankCard(), blankCard(), blankCard()],
+    cards: [],
     createdAt: now, updatedAt: now,
     termLang: 'en-US', defLang: 'en-US',
   }
