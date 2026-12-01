@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Card } from '../lib/types'
-import { gradeAnswer } from '../lib/srs'
-import { shuffle, plural } from '../lib/utils'
+import { createStudyDraw, gradeAnswer } from '../lib/srs'
+import { plural } from '../lib/utils'
 import { sfx } from '../lib/sound'
 import { navigate, Empty } from '../components/ui'
-import { StudyHead, Summary, useCardPool } from '../components/study'
+import { StudyHead, Summary, useCardPool, useSessionLog } from '../components/study'
 import { IGame } from '../components/Icons'
 
 interface Rock { id: number; card: Card; x: number; y: number; speed: number }
@@ -20,6 +20,7 @@ export default function Meteor({ id }: { id: string }) {
   const addScore = useStore(s => s.addScore)
   const scores = useStore(s => s.scores)
   const review = useStore(s => s.review)
+  const record = useSessionLog()
 
   const [nonce, setNonce] = useState(0)
   const pool = useCardPool(set?.cards, nonce)
@@ -32,7 +33,7 @@ export default function Meteor({ id }: { id: string }) {
   const [hits, setHits] = useState(0)
   const [over, setOver] = useState(false)
   const nextId = useRef(0)
-  const deck = useRef<Card[]>([])
+  const [deck] = useState(createStudyDraw)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const best = useMemo(() => {
@@ -42,23 +43,18 @@ export default function Meteor({ id }: { id: string }) {
 
   // Reset for a fresh run.
   useEffect(() => {
-    if (!pool.length) return
-    deck.current = shuffle(pool)
+    if (pool.length < 2) return
+    deck.reset()
     setRocks([]); setTyped(''); setLives(LIVES)
     setScore(0); setLevel(1); setHits(0); setOver(false)
     nextId.current = 0
     inputRef.current?.focus()
-  }, [pool])
-
-  const draw = (): Card => {
-    if (!deck.current.length) deck.current = shuffle(pool)
-    return deck.current.pop()!
-  }
+  }, [deck, pool])
 
   // Fall. The updater is kept pure — React re-invokes updaters, so spawning
   // or scoring in here would double-count.
   useEffect(() => {
-    if (over || !pool.length) return
+    if (over || pool.length < 2) return
     const speedUp = 1 + (level - 1) * 0.22
     const t = setInterval(() => {
       setRocks(prev => prev.map(r => ({ ...r, y: r.y + r.speed * speedUp })))
@@ -68,13 +64,16 @@ export default function Meteor({ id }: { id: string }) {
 
   // Spawn, keeping a couple of rocks in the air and more as levels climb.
   useEffect(() => {
-    if (over || !pool.length) return
-    const want = Math.min(4, 1 + Math.floor(level / 2))
+    if (over || pool.length < 2) return
+    const want = Math.min(pool.length, 4, 1 + Math.floor(level / 2))
     if (rocks.length >= want) return
     const t = setTimeout(() => {
+      const active = new Set(rocks.map(r => r.card.id))
+      const card = deck.draw(useStore.getState().sets.find(s => s.id === id)?.cards ?? [], active)
+      if (!card) return
       const rock: Rock = {
         id: nextId.current++,
-        card: draw(),
+        card,
         x: 12 + Math.random() * 76,
         y: 0,
         speed: 0.55 + Math.random() * 0.3,
@@ -92,10 +91,19 @@ export default function Meteor({ id }: { id: string }) {
     setRocks(rs => rs.filter(r => r.y < FLOOR))
     setLives(l => Math.max(0, l - landed.length))
     if (settings.soundEnabled) sfx.wrong()
-    if (set) for (const r of landed) review(set.id, r.card.id, 'again')
+    for (const r of landed) {
+      record(false)
+      deck.afterReview(r.card, 'again')
+      review(id, r.card.id, 'again')
+    }
   }, [rocks]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (lives <= 0) setOver(true) }, [lives])
+
+  useEffect(() => {
+    if (over && hits > 0) addScore(id, 'meteor', score)
+    if (over && settings.soundEnabled) sfx.lose()
+  }, [over]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!set) {
     return <div className="wrap"><Empty icon={<IGame size={22} />} title="Set not found" body=""
@@ -118,11 +126,10 @@ export default function Meteor({ id }: { id: string }) {
       setRocks(rs => rs.filter(r => r.id !== hit.id))
       // Higher rocks are worth more — you caught it early.
       setScore(s => s + Math.max(10, Math.round((FLOOR - hit.y) * 1.4)))
-      setHits(h => {
-        const n = h + 1
-        if (n % 6 === 0) setLevel(l => l + 1)
-        return n
-      })
+      setHits(hits + 1)
+      if ((hits + 1) % 6 === 0) setLevel(level + 1)
+      record(true)
+      deck.afterReview(hit.card, 'good')
       review(set.id, hit.card.id, 'good')
       setTyped('')
     } else {
@@ -130,11 +137,6 @@ export default function Meteor({ id }: { id: string }) {
       setTyped('')
     }
   }
-
-  useEffect(() => {
-    if (over && hits > 0) addScore(id, 'meteor', score)
-    if (over && settings.soundEnabled) sfx.lose()
-  }, [over]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (over) {
     return (
@@ -163,6 +165,7 @@ export default function Meteor({ id }: { id: string }) {
       <StudyHead
         title={set.title} subtitle="Meteor — type the definition before it lands"
         value={hits} max={hits + rocks.length || 1} setId={set.id}
+        onShuffle={deck.shuffle}
         right={
           <div className="row g12">
             <span className="row g4">

@@ -280,13 +280,14 @@ export default function App() {
     if (a === 'set' && b) return c === 'edit' ? <SetEditor id={b} /> : <SetView id={b} />
     if (a === 'study' && b && c) {
       switch (b) {
-        case 'cards':  return <Flashcards id={c} />
-        case 'learn':  return <Learn id={c} />
-        case 'test':   return <TestMode id={c} />
-        case 'write':  return <Write id={c} />
-        case 'match':  return <Match id={c} />
-        case 'meteor': return <Meteor id={c} />
-        case 'rush':   return <Rush id={c} />
+        case 'cards':  return <Flashcards key={`cards-${c}`} id={c} />
+        case 'anki':   return <Flashcards key={`anki-${c}`} id={c} anki />
+        case 'learn':  return <Learn key={c} id={c} />
+        case 'test':   return <TestMode key={c} id={c} />
+        case 'write':  return <Write key={c} id={c} />
+        case 'match':  return <Match key={c} id={c} />
+        case 'meteor': return <Meteor key={c} id={c} />
+        case 'rush':   return <Rush key={c} id={c} />
       }
     }
     return <Dashboard />

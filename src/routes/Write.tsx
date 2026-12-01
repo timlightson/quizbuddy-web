@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
-import { buildQueue, gradeAnswer } from '../lib/srs'
-import { shuffle, pct, plural } from '../lib/utils'
+import { buildQueue, gradeAnswer, studyOrder } from '../lib/srs'
+import { pct, plural } from '../lib/utils'
 import { speak } from '../lib/tts'
 import { sfx } from '../lib/sound'
 import { navigate, Empty, Chip } from '../components/ui'
-import { StudyHead, Summary, useSessionLog, useCardPool } from '../components/study'
+import { StudyHead, Summary, useSessionLog, useCardPool, useStudyQueue } from '../components/study'
 import { IPen, ISpeaker, ICheck, IX } from '../components/Icons'
 
 export default function Write({ id }: { id: string }) {
   const set = useStore(s => s.sets.find(x => x.id === id))
   const settings = useStore(s => s.settings)
   const review = useStore(s => s.review)
+  const pendingWrong = useRef<(() => void) | null>(null)
+  useEffect(() => () => pendingWrong.current?.(), [])
   const record = useSessionLog()
 
   const [scope, setScope] = useState<'due' | 'all'>('due')
@@ -25,16 +27,16 @@ export default function Write({ id }: { id: string }) {
 
   const pool = useCardPool(set?.cards, nonce)
 
-  const queue = useMemo(() => {
-    if (!pool.length) return []
-    if (scope === 'all') return shuffle(pool)
+  const initial = useMemo(() => {
+    if (scope === 'all') return studyOrder(pool)
     const due = buildQueue(pool, settings)
-    return due.length ? due : shuffle(pool)
+    return due.length ? due : studyOrder(pool)
   }, [pool, scope, settings])
+  const { cards: queue, shuffleFrom } = useStudyQueue(initial)
 
   const card = queue[i]
 
-  useEffect(() => { if (!verdict) inputRef.current?.focus() }, [i, verdict])
+  useEffect(() => { if (!verdict) inputRef.current?.focus() }, [card?.id, verdict])
 
   if (!set) {
     return <div className="wrap"><Empty icon={<IPen size={22} />} title="Set not found" body=""
@@ -50,26 +52,42 @@ export default function Write({ id }: { id: string }) {
   const prompt = askDef ? card?.def : card?.term
   const answer = askDef ? card?.term : card?.def
 
-  const check = () => {
+  const settle = (v: 'correct' | 'close' | 'wrong') => {
     if (!card || verdict) return
-    const v = gradeAnswer(typed, answer!, settings.grading)
     setVerdict(v)
     const ok = v !== 'wrong'
-    record(ok)
-    if (ok) setRight(n => n + 1)
     if (settings.soundEnabled) (ok ? sfx.right : sfx.wrong)()
-    review(set.id, card.id, v === 'correct' ? 'good' : v === 'close' ? 'hard' : 'again')
+    if (ok) {
+      record(true)
+      setRight(n => n + 1)
+      review(set.id, card.id, v === 'correct' ? 'good' : 'hard')
+    } else {
+      pendingWrong.current = () => {
+        record(false)
+        review(set.id, card.id, 'again')
+      }
+    }
   }
+
+  const check = () => { if (answer && typed.trim()) settle(gradeAnswer(typed, answer, settings.grading)) }
 
   /** Grader was too strict — the user is the authority on their own answer. */
   const override = () => {
-    if (!card) return
+    if (!card || !pendingWrong.current) return
+    pendingWrong.current = null
+    record(true)
     setVerdict('correct')
     setRight(n => n + 1)
     review(set.id, card.id, 'good')
   }
 
-  const next = () => { setVerdict(null); setTyped(''); setI(v => v + 1) }
+  const clearFeedback = () => {
+    pendingWrong.current?.()
+    pendingWrong.current = null
+    setVerdict(null); setTyped('')
+  }
+  const next = () => { clearFeedback(); setI(v => v + 1) }
+  const restart = () => { clearFeedback(); setI(0); setRight(0); setNonce(n => n + 1) }
 
   if (i >= queue.length) {
     return (
@@ -85,7 +103,7 @@ export default function Write({ id }: { id: string }) {
               { label: 'Grading', value: settings.grading },
             ]}
             setId={set.id}
-            onAgain={() => { setI(0); setRight(0); setNonce(n => n + 1); setVerdict(null); setTyped('') }}
+            onAgain={restart}
           />
         </div>
       </div>
@@ -94,13 +112,14 @@ export default function Write({ id }: { id: string }) {
 
   return (
     <div className="study-shell">
-      <StudyHead title={set.title} subtitle="Write" value={i} max={queue.length} setId={set.id} />
+      <StudyHead title={set.title} subtitle="Write" value={i} max={queue.length} setId={set.id}
+                 onShuffle={() => shuffleFrom(i === 0 && !verdict && !typed ? 0 : i + 1)} />
       <div className="study-body">
         <div className="study-center">
           <div className="row g6 mb16" style={{ justifyContent: 'center' }}>
-            <Chip on={scope === 'due'} onClick={() => { setScope('due'); setI(0) }}>Due first</Chip>
-            <Chip on={scope === 'all'} onClick={() => { setScope('all'); setI(0) }}>All cards</Chip>
-            <Chip on={askDef} onClick={() => { setAskDef(v => !v); setI(0); setVerdict(null); setTyped('') }}>
+            <Chip on={scope === 'due'} onClick={() => { if (scope !== 'due') { setScope('due'); restart() } }}>Due first</Chip>
+            <Chip on={scope === 'all'} onClick={() => { if (scope !== 'all') { setScope('all'); restart() } }}>All cards</Chip>
+            <Chip on={askDef} onClick={() => { setAskDef(v => !v); restart() }}>
               {askDef ? 'Type the term' : 'Type the definition'}
             </Chip>
           </div>
@@ -130,10 +149,7 @@ export default function Write({ id }: { id: string }) {
               <button className="btn btn-accent btn-lg grow" onClick={check} disabled={!typed.trim()}>
                 Check
               </button>
-              <button className="btn btn-lg" onClick={() => {
-                setVerdict('wrong'); record(false)
-                if (card) review(set.id, card.id, 'again')
-              }}>
+              <button className="btn btn-lg" onClick={() => settle('wrong')}>
                 Skip
               </button>
             </div>

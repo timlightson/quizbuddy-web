@@ -13,7 +13,8 @@ import {
 
 const MODES = [
   { key: 'cards',  name: 'Flashcards', icon: ICards, sub: 'Flip and self-grade',  color: '#7c6cf0' },
-  { key: 'learn',  name: 'Learn',      icon: IBrain, sub: 'Adaptive rounds',      color: '#2fe0b0' },
+  { key: 'anki',   name: 'Anki Study', icon: ITarget, sub: 'Spaced review',      color: '#06b6d4' },
+  { key: 'learn',  name: 'Learn',      icon: IBrain, sub: 'One pass per card',   color: '#2fe0b0' },
   { key: 'test',   name: 'Test',       icon: IList,  sub: 'Generated exam',       color: '#4aa8ff' },
   { key: 'write',  name: 'Write',      icon: IPen,   sub: 'Type the answer',      color: '#f472b6' },
   { key: 'match',  name: 'Match',      icon: ILayers, sub: 'Beat the clock',      color: '#ffb020' },
@@ -60,7 +61,8 @@ export default function SetView({ id }: { id: string }) {
   })
 
   const start = (mode: string) => {
-    if (ready < 2) { toast('Add at least 2 complete cards first'); return }
+    const minimum = ({ cards: 1, anki: 1, learn: 1, write: 1, match: 3, rush: 4 } as Record<string, number>)[mode] ?? 2
+    if (ready < minimum) { toast(`Add at least ${plural(minimum, 'complete card')} first`); return }
     navigate(`/study/${mode}/${set.id}`)
   }
 

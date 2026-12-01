@@ -23,7 +23,7 @@ interface Actions {
   reorderCards: (setId: ID, from: number, to: number) => void
   resetProgress: (setId: ID, onlyIds?: ID[]) => void
 
-  review: (setId: ID, cardId: ID, grade: Grade) => void
+  review: (setId: ID, cardId: ID, grade: Grade, anki?: boolean) => void
   logStudy: (ms: number, reviews: number, correct: number) => void
 
   createFolder: (name: string, color: string) => ID
@@ -142,13 +142,13 @@ export const useStore = create<AppState & Actions>()(
         })),
 
       /* ---------- studying ---------- */
-      review: (setId, cardId, grade) =>
+      review: (setId, cardId, grade, anki) =>
         set(st => ({
           lastStudied: { ...st.lastStudied, [setId]: Date.now() },
           sets: st.sets.map(s =>
             s.id !== setId ? s : {
               ...s,
-              cards: s.cards.map(c => (c.id === cardId ? { ...c, ...schedule(c, grade) } : c)),
+              cards: s.cards.map(c => (c.id === cardId ? { ...c, ...schedule(c, grade, Date.now(), anki) } : c)),
             }),
         })),
 

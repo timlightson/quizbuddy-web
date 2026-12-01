@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Card } from '../lib/types'
-import { gradeAnswer } from '../lib/srs'
+import { gradeAnswer, studyOrder } from '../lib/srs'
 import { sample, shuffle, pct, plural, fmtDuration } from '../lib/utils'
 import { navigate, Empty, Chip, Modal } from '../components/ui'
 import { StudyHead, useSessionLog } from '../components/study'
@@ -24,8 +24,9 @@ const ALL_TYPES: { key: QType; label: string }[] = [
   { key: 'match', label: 'Matching' },
 ]
 
-function build(pool: Card[], count: number, types: QType[]): Question[] {
-  const picks = sample(pool, Math.min(count, pool.length))
+function build(pool: Card[], count: number, types: QType[], shuffled: boolean): Question[] {
+  const ordered = studyOrder(shuffled ? shuffle(pool) : pool)
+  const picks = ordered.slice(0, count)
   const out: Question[] = []
   const usable = types.length ? types : (['choice'] as QType[])
 
@@ -47,12 +48,15 @@ function build(pool: Card[], count: number, types: QType[]): Question[] {
     }
   }
 
-  if (usable.includes('match') && pool.length >= 4) {
-    const group = sample(pool, Math.min(5, pool.length))
+  if (usable.includes('match')) {
+    const used = new Set(picks.map(c => c.id))
+    const group = (out.length
+      ? [...ordered.filter(c => !used.has(c.id)), ...picks]
+      : ordered).slice(0, 5)
     out.push({ type: 'match', cards: group, defs: shuffle(group.map(c => c.def)) })
   }
 
-  return shuffle(out)
+  return shuffled ? shuffle(out) : out
 }
 
 function isRight(q: Question, a: Answer, mode: 'strict' | 'normal' | 'lenient'): boolean {
@@ -79,6 +83,7 @@ export default function TestMode({ id }: { id: string }) {
   const [setup, setSetup] = useState(true)
   const [count, setCount] = useState(10)
   const [types, setTypes] = useState<QType[]>(['choice', 'truefalse', 'written'])
+  const [shuffleQuestions, setShuffleQuestions] = useState(false)
   const [qs, setQs] = useState<Question[]>([])
   const [answers, setAnswers] = useState<Answer[]>([])
   const [graded, setGraded] = useState(false)
@@ -97,7 +102,7 @@ export default function TestMode({ id }: { id: string }) {
   }
 
   const start = () => {
-    const built = build(pool, count, types)
+    const built = build(pool, count, types, shuffleQuestions)
     setQs(built)
     setAnswers(built.map(q => (q.type === 'match' ? {} : null)))
     setGraded(false)
@@ -110,15 +115,22 @@ export default function TestMode({ id }: { id: string }) {
     setTook(ms)
     setGraded(true)
     let score = 0
+    const results = new Map<string, boolean>()
     qs.forEach((q, n) => {
       const ok = isRight(q, answers[n], settings.grading)
       if (ok) score += 1
       const cards = q.type === 'match' ? q.cards : [q.card]
       for (const c of cards) {
-        record(ok)
-        review(set.id, c.id, ok ? 'good' : 'again')
+        const correct = q.type === 'match'
+          ? (answers[n] as Record<string, string> | null)?.[c.id] === c.def
+          : ok
+        results.set(c.id, (results.get(c.id) ?? true) && correct)
       }
     })
+    for (const [id, correct] of results) {
+      record(correct)
+      review(set.id, id, correct ? 'good' : 'again')
+    }
     addTest({ setId: set.id, score, total: qs.length, durationMs: ms })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -154,6 +166,11 @@ export default function TestMode({ id }: { id: string }) {
                  onChange={e => setCount(Math.max(1, Math.min(pool.length, +e.target.value || 10)))} />
           <div className="hint">Up to {pool.length} available.</div>
         </div>
+        <label className="row g8 mb20">
+          <input type="checkbox" checked={shuffleQuestions}
+                 onChange={e => setShuffleQuestions(e.target.checked)} />
+          Shuffle questions
+        </label>
         <div className="field">
           <label className="label">Question types</label>
           <div className="row g8 wrap-flex mt4">

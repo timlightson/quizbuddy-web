@@ -4,8 +4,9 @@ import type { Card } from '../lib/types'
 import { sample, shuffle } from '../lib/utils'
 import { sfx } from '../lib/sound'
 import { navigate, Empty } from '../components/ui'
-import { StudyHead, Summary, useCardPool } from '../components/study'
+import { StudyHead, Summary, useCardPool, useSessionLog } from '../components/study'
 import { IGame, IBolt } from '../components/Icons'
+import { createStudyDraw } from '../lib/srs'
 
 const ROUND_MS = 60_000
 const PER_Q_MS = 8_000
@@ -18,11 +19,13 @@ export default function Rush({ id }: { id: string }) {
   const addScore = useStore(s => s.addScore)
   const scores = useStore(s => s.scores)
   const review = useStore(s => s.review)
+  const record = useSessionLog()
 
   const [nonce, setNonce] = useState(0)
   const pool = useCardPool(set?.cards, nonce)
 
   const [q, setQ] = useState<Q | null>(null)
+  const hasQuestion = q !== null
   const [picked, setPicked] = useState<string | null>(null)
   const [score, setScore] = useState(0)
   const [streak, setStreak] = useState(0)
@@ -32,7 +35,7 @@ export default function Rush({ id }: { id: string }) {
   const [left, setLeft] = useState(ROUND_MS)
   const [qLeft, setQLeft] = useState(PER_Q_MS)
   const [over, setOver] = useState(false)
-  const deck = useRef<Card[]>([])
+  const [deck] = useState(createStudyDraw)
   const settled = useRef(false)
 
   const best = useMemo(() => {
@@ -41,9 +44,9 @@ export default function Rush({ id }: { id: string }) {
   }, [scores, id])
 
   const nextQ = () => {
-    if (!deck.current.length) deck.current = shuffle(pool)
-    const card = deck.current.pop()!
-    const distractors = sample(pool.filter(c => c.id !== card.id && c.def !== card.def), 3).map(c => c.def)
+    const card = deck.draw(useStore.getState().sets.find(s => s.id === id)?.cards ?? [])
+    if (!card) return
+    const distractors = sample([...new Set(pool.map(c => c.def).filter(def => def !== card.def))], 3)
     settled.current = false
     setQ({ card, options: shuffle([card.def, ...distractors]) })
     setPicked(null)
@@ -52,7 +55,7 @@ export default function Rush({ id }: { id: string }) {
 
   useEffect(() => {
     if (pool.length < 4) return
-    deck.current = shuffle(pool)
+    deck.reset()
     setScore(0); setStreak(0); setBestStreak(0); setAsked(0); setRight(0)
     setLeft(ROUND_MS); setOver(false)
     nextQ()
@@ -61,10 +64,10 @@ export default function Rush({ id }: { id: string }) {
   // Round clock. Updaters stay pure — React re-invokes them, so a setState
   // or store write in here would fire more than once per tick.
   useEffect(() => {
-    if (over || !q) return
+    if (over || !hasQuestion) return
     const t = setInterval(() => setLeft(v => Math.max(0, v - 100)), 100)
     return () => clearInterval(t)
-  }, [over, q])
+  }, [over, hasQuestion])
 
   useEffect(() => { if (left <= 0) setOver(true) }, [left])
 
@@ -79,6 +82,12 @@ export default function Rush({ id }: { id: string }) {
   useEffect(() => {
     if (qLeft <= 0 && q && picked === null && !over) answer(null)
   }, [qLeft, q, picked, over]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (over || picked === null) return
+    const timer = setTimeout(nextQ, picked === q?.card.def ? 380 : 900)
+    return () => clearTimeout(timer)
+  }, [over, picked, q]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (over && asked > 0) {
@@ -103,22 +112,23 @@ export default function Rush({ id }: { id: string }) {
     setPicked(opt ?? '')
     setAsked(n => n + 1)
     const ok = opt === q.card.def
+    const grade = ok ? 'good' : 'again'
+    record(ok)
+    deck.afterReview(q.card, grade)
+    review(set.id, q.card.id, grade)
 
     if (ok) {
       const bonus = Math.round((qLeft / PER_Q_MS) * 50)   // faster is worth more
       const chain = Math.min(5, 1 + Math.floor(streak / 3)) // streak multiplier, capped
       setScore(s => s + (50 + bonus) * chain)
       setRight(n => n + 1)
-      setStreak(s => { const n = s + 1; setBestStreak(b => Math.max(b, n)); return n })
+      setStreak(streak + 1)
+      setBestStreak(b => Math.max(b, streak + 1))
       if (settings.soundEnabled) sfx.right()
-      review(set.id, q.card.id, 'good')
     } else {
       setStreak(0)
       if (settings.soundEnabled) sfx.wrong()
-      review(set.id, q.card.id, 'again')
     }
-
-    setTimeout(() => { if (!over) nextQ() }, ok ? 380 : 900)
   }
 
   if (over) {
@@ -150,6 +160,7 @@ export default function Rush({ id }: { id: string }) {
       <StudyHead
         title={set.title} subtitle="Quiz Rush"
         value={asked} max={asked + 1} setId={set.id}
+        onShuffle={deck.shuffle}
         right={
           <div className="row g8">
             {streak >= 3 && (

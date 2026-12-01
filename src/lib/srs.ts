@@ -1,16 +1,24 @@
 import type { Card, Settings } from './types'
+import { shuffle } from './utils'
 
 export const DAY = 86_400_000
 
 export type Grade = 'again' | 'hard' | 'good' | 'easy'
 
 const QUALITY: Record<Grade, number> = { again: 1, hard: 3, good: 4, easy: 5 }
+const MINUTE = 60_000
+
+export function recoveryOf(card: Card): number {
+  if (card.recovery !== undefined) return card.recovery
+  if (card.lastResult === 'wrong') return 2
+  return card.lapses > 0 && card.reps === 1 ? 1 : 0
+}
 
 /**
  * SM-2 with a short relearning step. Returns the mutated fields only, so
  * callers can merge into their own card object.
  */
-export function schedule(card: Card, grade: Grade, now = Date.now()): Partial<Card> {
+export function schedule(card: Card, grade: Grade, now = Date.now(), anki = false): Partial<Card> {
   const q = QUALITY[grade]
   const passed = q >= 3
 
@@ -22,38 +30,58 @@ export function schedule(card: Card, grade: Grade, now = Date.now()): Partial<Ca
   if (!passed) {
     lapses += 1
     reps = 0
-    // Relearn today rather than tomorrow — 10 minutes out.
+    // Short learning steps for misses, even when the card was mature.
     const next: Partial<Card> = {
       ease,
       interval: 0,
       reps,
       lapses,
-      due: now + 10 * 60_000,
+      due: now + (anki ? 1 : 10) * MINUTE,
       lastResult: 'wrong',
       seen: card.seen + 1,
+      recovery: 2,
     }
     return { ...next, mastery: masteryOf({ ...card, ...next } as Card) }
   }
 
-  if (reps === 0) interval = 1
-  else if (reps === 1) interval = 6
-  else interval = Math.round(interval * ease)
+  const previousInterval = interval
+  const stillLearning = previousInterval === 0
+  const recovery = anki && grade === 'easy' ? 0
+    : Math.max(0, recoveryOf(card) - (grade === 'hard' ? 0 : 1))
+  let delay: number | undefined
 
-  if (grade === 'hard') interval = Math.max(1, Math.round(interval * 0.6))
-  if (grade === 'easy') interval = Math.round(interval * 1.3)
+  if (anki) {
+    if (stillLearning && grade === 'hard') delay = 6 * MINUTE
+    else if (stillLearning && recovery > 0 && grade === 'good') delay = 10 * MINUTE
 
+    if (delay !== undefined) interval = 0
+    else if (stillLearning) interval = grade === 'easy' ? 4 : 1
+    else if (grade === 'hard') interval = Math.max(2, Math.round(previousInterval * 1.2))
+    else if (grade === 'good') interval = Math.max(previousInterval + 1, Math.round(previousInterval * ease))
+    else interval = Math.max(4, previousInterval + 2, Math.round(previousInterval * ease * 1.3))
+  } else {
+    if (reps === 0) interval = 1
+    else if (reps === 1) interval = 6
+    else interval = Math.round(interval * ease)
+
+    if (grade === 'hard') interval = Math.max(1, Math.round(interval * 0.6))
+    if (grade === 'easy') interval = Math.round(interval * 1.3)
+  }
+
+  if (recovery > 0) interval = Math.min(interval, 1)
   interval = Math.min(interval, 365)
-  reps += 1
+  reps = interval > 0 ? reps + 1 : 0
 
   const next: Partial<Card> = {
     ease,
     interval,
     reps,
     lapses,
-    due: now + interval * DAY,
+    due: now + (delay ?? interval * DAY),
     lastResult: 'right',
     seen: card.seen + 1,
     correct: card.correct + 1,
+    recovery,
   }
   return { ...next, mastery: masteryOf({ ...card, ...next } as Card) }
 }
@@ -79,19 +107,78 @@ export function isLeech(c: Card): boolean {
   return c.lapses >= 5 && c.mastery <= 1
 }
 
-/**
- * Build a review queue: overdue cards first (most overdue leads), then new
- * cards capped at `newPerSession` so a big set doesn't dump 200 unknowns.
- */
-export function buildQueue(cards: Card[], settings: Settings, now = Date.now()): Card[] {
-  const due: Card[] = []
-  const fresh: Card[] = []
-  for (const c of cards) {
-    if (c.due === null) fresh.push(c)
-    else if (c.due <= now) due.push(c)
+/** Relative overdueness follows the legacy Anki SM-2 display order. */
+export function studyOrder(cards: readonly Card[], now = Date.now()): Card[] {
+  const group = (card: Card) => {
+    if (recoveryOf(card)) return 0
+    if (card.due === null) return 2
+    return card.due <= now ? 1 : 3
   }
-  due.sort((a, b) => (a.due! - b.due!))
-  return [...due, ...fresh.slice(0, Math.max(0, settings.newPerSession))]
+  const overdue = (card: Card) => (now - (card.due ?? now)) / (Math.max(1, card.interval) * DAY)
+  return [...cards].sort((a, b) =>
+    group(a) - group(b) || recoveryOf(b) - recoveryOf(a) || overdue(b) - overdue(a))
+}
+
+export function buildQueue(cards: Card[], settings: Settings, now = Date.now(), anki = false): Card[] {
+  const reviews = cards.filter(c => c.due !== null && (c.due <= now || (!anki && recoveryOf(c) > 0)))
+  const fresh = cards.filter(c => c.due === null).slice(0, Math.max(0, settings.newPerSession))
+  return studyOrder([...reviews, ...fresh], now)
+}
+
+/** Cycle through fresh prompts and give recent misses a spaced extra turn. */
+export function createStudyDraw() {
+  let pending: Card[] = []
+  let previous: Card | undefined
+  let draws = 0
+  let shuffled = false
+  const retries = new Map<Card['id'], number>()
+
+  return {
+    reset() {
+      pending = []
+      previous = undefined
+      draws = 0
+      retries.clear()
+    },
+    shuffle() {
+      shuffled = true
+      pending = shuffle(pending)
+    },
+    draw(cards: Card[], active: ReadonlySet<Card['id']> = new Set()): Card | undefined {
+      const available = new Map(cards
+        .filter(c => c.term.trim() && c.def.trim() && !active.has(c.id))
+        .map(card => [card.id, card]))
+      if (!available.size) return
+      const retry = studyOrder([...available.values()].filter(card =>
+        (retries.get(card.id) ?? Infinity) <= draws && card.id !== previous?.id))[0]
+      if (retry) {
+        retries.delete(retry.id)
+        pending = pending.filter(c => c.id !== retry.id)
+        draws += 1
+        previous = retry
+        return retry
+      }
+
+      const canDraw = (card: Card) => available.has(card.id) &&
+        (card.id !== previous?.id || available.size === 1)
+      let next = pending.findIndex(canDraw)
+      if (next < 0) {
+        const ordered = studyOrder([...available.values()])
+        pending = shuffled ? shuffle(ordered) : ordered
+        next = pending.findIndex(canDraw)
+      }
+      const [picked] = pending.splice(next, 1)
+      const card = available.get(picked.id) ?? picked
+      retries.delete(card.id)
+      previous = card
+      draws += 1
+      return card
+    },
+    afterReview(card: Card, grade: Grade) {
+      if (grade === 'again' || recoveryOf(card) > 1) retries.set(card.id, draws + 2)
+      else retries.delete(card.id)
+    },
+  }
 }
 
 export function dueCount(cards: Card[], now = Date.now()): number {

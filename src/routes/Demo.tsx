@@ -106,9 +106,7 @@ export default function Demo() {
           <div className="card card-pad">
             <div className="h3 mb8">This is a preview, not the real thing</div>
             <div className="hint mb16">
-              The full app schedules every card with spaced repetition, tracks what you know,
-              and gives you seven study modes plus three games. None of that runs here —
-              add a set to your library to get it.
+              Add a set to your library to track progress and try all eight modes, including Anki Study.
             </div>
             <div className="row g8 wrap-flex">
               <button className="btn btn-accent" onClick={addAll}>

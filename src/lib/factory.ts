@@ -24,5 +24,6 @@ export function freshCard(c: Card): Card {
   return {
     ...c, ease: 2.5, interval: 0, reps: 0, lapses: 0,
     due: null, mastery: 0, seen: 0, correct: 0, lastResult: undefined,
+    recovery: 0,
   }
 }

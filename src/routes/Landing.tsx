@@ -32,8 +32,8 @@ const FEATURES = [
   },
   {
     icon: IList, color: 'linear-gradient(140deg,#f472b6,#7c6cf0)',
-    title: 'Seven study modes',
-    body: 'Flashcards, Learn, Test, Write, and three games. Written answers are graded with typo tolerance, and you can always override the grader.',
+    title: 'Eight study modes',
+    body: 'Flashcards, Anki Study, Learn, Test, Write, and three games. Shuffle the questions or start with the cards that need the most practice.',
   },
   {
     icon: IChart, color: 'linear-gradient(140deg,#a3e635,#2fe0b0)',
@@ -59,7 +59,7 @@ const FAQ = [
   ['Do I need an account?',
    'No. Your sets live in your browser’s local storage. That also means clearing site data wipes them, so use Settings → Export for a backup before you do.'],
   ['Do I need an API key?',
-   'Only for the AI Studio. Every other feature — all seven study modes, spaced repetition, stats, import and export — works with no key at all. If you want AI decks, you add your own Anthropic key in Settings and it bills to your account.'],
+   'The eight study modes, stats, import and export work without an API key. Connect a model provider in Settings to generate decks with AI.'],
   ['Where do my uploaded files go?',
    'Straight from your browser to Anthropic, and nowhere else. There is no backend here — this site is a static page. Nothing you upload touches a server we control, because there isn’t one.'],
   ['Can I import my existing Quizlet sets?',
@@ -169,8 +169,8 @@ export default function Landing() {
           </h1>
           <p className="lp-sub">
             Upload your lecture notes — even a photo of your handwriting — and get a
-            deck back in seconds. Then study it with real spaced repetition, seven
-            modes, and three games. All of it free, forever.
+            deck back in seconds. Then study it with spaced repetition, one-pass Learn,
+            or one of three study games.
           </p>
           <div className="row g10 mt24" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
             <button className="btn btn-accent btn-lg" onClick={toStudio}>

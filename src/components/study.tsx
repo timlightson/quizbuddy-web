@@ -1,14 +1,15 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Card } from '../lib/types'
+import { shuffle } from '../lib/utils'
 import { navigate, Bar } from './ui'
-import { IX } from './Icons'
+import { IShuffle, IX } from './Icons'
 import { useStore } from '../lib/store'
 
 export function StudyHead({
-  title, subtitle, value, max, setId, right,
+  title, subtitle, value, max, setId, right, onShuffle,
 }: {
   title: string; subtitle?: string; value: number; max: number
-  setId: string; right?: ReactNode
+  setId: string; right?: ReactNode; onShuffle?: () => void
 }) {
   return (
     <div className="study-head">
@@ -24,9 +25,27 @@ export function StudyHead({
         <Bar value={value} max={max} />
       </div>
       <span className="mono muted nowrap num">{value} / {max}</span>
+      {onShuffle && (
+        <button className="btn btn-ghost btn-icon" title="Shuffle" aria-label="Shuffle"
+                onClick={onShuffle}><IShuffle size={16} /></button>
+      )}
       {right}
     </div>
   )
+}
+
+/** Keep the active question and its feedback stable when shuffling the rest. */
+export function useStudyQueue(initial: Card[]) {
+  const [edited, setEdited] = useState<{ initial: Card[]; cards: Card[] }>()
+  const cards = edited?.initial === initial ? edited.cards : initial
+
+  const edit = (change: (queue: Card[]) => Card[]) =>
+    setEdited(state => ({ initial, cards: change(state?.initial === initial ? state.cards : initial) }))
+
+  const shuffleFrom = (index: number) =>
+    edit(queue => [...queue.slice(0, index), ...shuffle(queue.slice(index))])
+
+  return { cards, edit, shuffleFrom }
 }
 
 /**

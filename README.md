@@ -35,8 +35,10 @@ npm run build
 ## What's in it
 
 **Study modes**
-- **Learn** — adaptive rounds. Cards you barely know come as multiple choice; once
-  you're solid they switch to typed recall. Misses cycle back within the round.
+- **Learn** — one pass through all complete cards, with multiple choice for newer
+  cards and typed recall for more familiar ones. Misses move up in future practice.
+- **Anki Study** — due cards and new cards, with four confidence ratings and a
+  next-review estimate. Easy clears extra review priority from previous misses.
 - **Flashcards** — 3D flip, keyboard driven (space to flip, arrows to move, 1–4 to
   grade), with due-first / all / starred scopes.
 - **Write** — typed answers with forgiving grading, plus an "I was right" override
@@ -173,8 +175,10 @@ npm run build
 ## What's in it
 
 **Study modes**
-- **Learn** — adaptive rounds. Cards you barely know come as multiple choice; once
-  you're solid they switch to typed recall. Misses cycle back within the round.
+- **Learn** — one pass through all complete cards, with multiple choice for newer
+  cards and typed recall for more familiar ones. Misses move up in future practice.
+- **Anki Study** — due cards and new cards, with four confidence ratings and a
+  next-review estimate. Easy clears extra review priority from previous misses.
 - **Flashcards** — 3D flip, keyboard driven (space to flip, arrows to move, 1–4 to
   grade), with due-first / all / starred scopes.
 - **Write** — typed answers with forgiving grading, plus an "I was right" override

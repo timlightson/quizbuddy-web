@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
-import { sample, shuffle, fmtClock, plural } from '../lib/utils'
+import { shuffle, fmtClock, plural } from '../lib/utils'
+import { studyOrder } from '../lib/srs'
 import { sfx } from '../lib/sound'
 import { navigate, Empty } from '../components/ui'
-import { StudyHead, Summary } from '../components/study'
+import { StudyHead, Summary, useCardPool, useSessionLog } from '../components/study'
 import { IGame } from '../components/Icons'
 
 interface Tile { key: string; cardId: string; text: string; side: 'term' | 'def' }
@@ -16,13 +17,11 @@ export default function Match({ id }: { id: string }) {
   const soundOn = useStore(s => s.settings.soundEnabled)
   const addScore = useStore(s => s.addScore)
   const scores = useStore(s => s.scores)
-
-  const pool = useMemo(
-    () => (set?.cards ?? []).filter(c => c.term.trim() && c.def.trim()),
-    [set?.cards],
-  )
+  const review = useStore(s => s.review)
+  const record = useSessionLog()
 
   const [nonce, setNonce] = useState(0)
+  const pool = useCardPool(set?.cards, nonce)
   const [tiles, setTiles] = useState<Tile[]>([])
   const [states, setStates] = useState<Record<string, State>>({})
   const [picked, setPicked] = useState<Tile | null>(null)
@@ -31,6 +30,24 @@ export default function Match({ id }: { id: string }) {
   const [elapsed, setElapsed] = useState(0)
   const [running, setRunning] = useState(false)
   const startedAt = useRef(0)
+  const missedCards = useRef(new Set<string>())
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>())
+
+  useEffect(() => {
+    const boardTimers = timers.current
+    return () => {
+      boardTimers.forEach(clearTimeout)
+      boardTimers.clear()
+    }
+  }, [pool])
+
+  const animate = (update: () => void, ms: number) => {
+    const timer = setTimeout(() => {
+      timers.current.delete(timer)
+      update()
+    }, ms)
+    timers.current.add(timer)
+  }
 
   const best = useMemo(() => {
     const mine = scores.filter(s => s.setId === id && s.game === 'match')
@@ -40,7 +57,8 @@ export default function Match({ id }: { id: string }) {
   // New board whenever the round restarts.
   useEffect(() => {
     if (pool.length < 3) return
-    const picks = sample(pool, Math.min(SIZE, pool.length))
+    // Keep the weaker cards on the board and vary the rest across rounds.
+    const picks = studyOrder(shuffle(pool)).slice(0, SIZE)
     const built: Tile[] = shuffle([
       ...picks.map(c => ({ key: `t-${c.id}`, cardId: c.id, text: c.term, side: 'term' as const })),
       ...picks.map(c => ({ key: `d-${c.id}`, cardId: c.id, text: c.def, side: 'def' as const })),
@@ -53,7 +71,8 @@ export default function Match({ id }: { id: string }) {
     setElapsed(0)
     setRunning(true)
     startedAt.current = Date.now()
-  }, [pool, nonce])
+    missedCards.current.clear()
+  }, [pool])
 
   useEffect(() => {
     if (!running) return
@@ -86,7 +105,7 @@ export default function Match({ id }: { id: string }) {
 
   const tap = (t: Tile) => {
     const st = states[t.key]
-    if (st === 'gone' || st === 'hit' || !running) return
+    if (st === 'gone' || st === 'hit' || st === 'miss' || !running) return
 
     if (!picked) {
       setPicked(t)
@@ -105,14 +124,23 @@ export default function Match({ id }: { id: string }) {
       setStates(s => ({ ...s, [picked.key]: 'hit', [t.key]: 'hit' }))
       setCleared(n => n + 1)
       setPicked(null)
-      setTimeout(() => setStates(s => ({ ...s, [picked.key]: 'gone', [t.key]: 'gone' })), 260)
+      if (!missedCards.current.has(t.cardId)) {
+        record(true)
+        review(id, t.cardId, 'good')
+      }
+      animate(() => setStates(s => ({ ...s, [picked.key]: 'gone', [t.key]: 'gone' })), 260)
     } else {
       if (soundOn) sfx.wrong()
       setMisses(n => n + 1)
       const a = picked.key, b = t.key
+      if (picked.side !== t.side && !missedCards.current.has(picked.cardId)) {
+        missedCards.current.add(picked.cardId)
+        record(false)
+        review(id, picked.cardId, 'again')
+      }
       setStates(s => ({ ...s, [a]: 'miss', [b]: 'miss' }))
       setPicked(null)
-      setTimeout(() => setStates(s => ({ ...s, [a]: 'idle', [b]: 'idle' })), 420)
+      animate(() => setStates(s => ({ ...s, [a]: 'idle', [b]: 'idle' })), 420)
     }
   }
 
@@ -148,6 +176,7 @@ export default function Match({ id }: { id: string }) {
       <StudyHead
         title={set.title} subtitle="Match — pair every term with its definition"
         value={cleared} max={pairs} setId={set.id}
+        onShuffle={() => setTiles(shuffle)}
         right={<span className="badge badge-accent mono num">{fmtClock(elapsed)}</span>}
       />
       <div className="study-body">

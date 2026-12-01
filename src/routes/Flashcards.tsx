@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
-import { buildQueue, type Grade } from '../lib/srs'
+import { buildQueue, DAY, schedule, studyOrder, type Grade } from '../lib/srs'
 import { speak } from '../lib/tts'
-import { shuffle, plural } from '../lib/utils'
+import { plural, untilTime } from '../lib/utils'
 import { navigate, Empty, Chip } from '../components/ui'
-import { StudyHead, Summary, useSessionLog, useCardPool } from '../components/study'
-import { ICards, IStar, ISpeaker, IArrowL, IArrowR, IShuffle } from '../components/Icons'
+import { StudyHead, Summary, useSessionLog, useCardPool, useStudyQueue } from '../components/study'
+import { ICards, IStar, ISpeaker, IArrowL, IArrowR } from '../components/Icons'
 
 const GRADES: { g: Grade; label: string; key: string; cls: string }[] = [
   { g: 'again', label: 'Again',  key: '1', cls: 'btn-danger' },
@@ -14,8 +14,9 @@ const GRADES: { g: Grade; label: string; key: string; cls: string }[] = [
   { g: 'easy',  label: 'Easy',   key: '4', cls: '' },
 ]
 
-export default function Flashcards({ id }: { id: string }) {
+export default function Flashcards({ id, anki = false }: { id: string; anki?: boolean }) {
   const set = useStore(s => s.sets.find(x => x.id === id))
+  const subtitle = anki ? 'Anki Study' : 'Flashcards'
   const settings = useStore(s => s.settings)
   const review = useStore(s => s.review)
   const toggleStar = useStore(s => s.toggleStar)
@@ -27,23 +28,27 @@ export default function Flashcards({ id }: { id: string }) {
   const [graded, setGraded] = useState(0)
   const [nonce, setNonce] = useState(0)
   const [flipFirst, setFlipFirst] = useState(settings.askWith === 'def')
+  const retried = useRef(new Set<string>())
 
   const pool = useCardPool(set?.cards, nonce)
 
-  const queue = useMemo(() => {
-    if (scope === 'starred') return shuffle(pool.filter(c => c.starred))
-    if (scope === 'all') return shuffle(pool)
-    const due = buildQueue(pool, settings)
-    return due.length ? due : shuffle(pool)
-  }, [pool, scope, settings])
+  const initial = useMemo(() => {
+    if (scope === 'starred') return studyOrder(pool.filter(c => c.starred))
+    if (scope === 'all') return studyOrder(pool)
+    const due = buildQueue(pool, settings, Date.now(), anki)
+    return due.length || anki ? due : studyOrder(pool)
+  }, [pool, scope, settings, anki])
+  const { cards: queue, edit, shuffleFrom } = useStudyQueue(initial)
 
   const card = queue[i]
+  const liveCard = set?.cards.find(c => c.id === card?.id)
 
-  useEffect(() => { setFlipped(false) }, [i])
+  useEffect(() => { setFlipped(false) }, [i, card?.id])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (e.repeat || (e.target instanceof HTMLElement && e.target.matches('input, textarea, select'))) return
+      if (e.key === ' ' && e.target instanceof HTMLButtonElement) return
       if (e.key === ' ') { e.preventDefault(); setFlipped(f => !f); return }
       if (e.key === 'ArrowLeft') { setI(v => Math.max(0, v - 1)); return }
       if (e.key === 'ArrowRight') { setI(v => Math.min(queue.length, v + 1)); return }
@@ -61,19 +66,43 @@ export default function Flashcards({ id }: { id: string }) {
   }
 
   const grade = (g: Grade) => {
-    if (!card) return
-    review(set.id, card.id, g)
+    if (!liveCard) return
+    const now = Date.now()
+    const nextDue = anki ? schedule(liveCard, g, now, true).due : null
+    review(set.id, liveCard.id, g, anki)
     record(g !== 'again')
+    if (nextDue && nextDue - now < DAY && queue.length - i > 2 && !retried.current.has(liveCard.id)) {
+      retried.current.add(liveCard.id)
+      edit(cards => [...cards.slice(0, i + 3), liveCard, ...cards.slice(i + 3)])
+    }
     setGraded(n => n + 1)
     setI(v => v + 1)
   }
 
+  const restart = (nextScope = scope) => {
+    retried.current.clear()
+    setScope(nextScope); setI(0); setFlipped(false); setGraded(0); setNonce(n => n + 1)
+  }
+
   if (queue.length === 0) {
+    if (anki && pool.length && scope === 'due') {
+      return (
+        <div className="study-shell">
+          <StudyHead title={set.title} subtitle={subtitle} value={0} max={0} setId={set.id} />
+          <div className="study-body">
+            <Empty icon={<ICards size={22} />} title="No cards due right now"
+                   body="Review all cards now if you want extra practice."
+                   action={<button className="btn" onClick={() => restart('all')}>Practice ahead</button>} />
+          </div>
+        </div>
+      )
+    }
     return (
       <div className="wrap">
         <Empty icon={<ICards size={22} />} title="No cards to show"
                body={scope === 'starred' ? 'Star some cards first.' : 'This set needs complete cards.'}
-               action={<button className="btn" onClick={() => navigate(`/set/${set.id}`)}>Back to set</button>} />
+               action={<button className="btn" onClick={() => scope === 'starred'
+                 ? restart('all') : navigate(`/set/${set.id}`)}>{scope === 'starred' ? 'Show all cards' : 'Back to set'}</button>} />
       </div>
     )
   }
@@ -81,7 +110,7 @@ export default function Flashcards({ id }: { id: string }) {
   if (i >= queue.length) {
     return (
       <div className="study-shell">
-        <StudyHead title={set.title} subtitle="Flashcards" value={queue.length} max={queue.length} setId={set.id} />
+        <StudyHead title={set.title} subtitle={subtitle} value={queue.length} max={queue.length} setId={set.id} />
         <div className="study-body">
           <Summary
             title="Deck finished"
@@ -91,7 +120,8 @@ export default function Flashcards({ id }: { id: string }) {
               { label: 'Scope', value: scope === 'due' ? 'Due' : scope === 'all' ? 'All' : 'Starred' },
             ]}
             setId={set.id}
-            onAgain={() => { setI(0); setGraded(0); setNonce(n => n + 1) }}
+            onAgain={() => restart()}
+            againLabel={anki && scope === 'due' ? 'Check for due cards' : undefined}
           />
         </div>
       </div>
@@ -106,22 +136,21 @@ export default function Flashcards({ id }: { id: string }) {
   return (
     <div className="study-shell">
       <StudyHead
-        title={set.title} subtitle="Flashcards"
+        title={set.title} subtitle={subtitle}
         value={i} max={queue.length} setId={set.id}
-        right={
-          <button className="btn btn-ghost btn-icon" title="Shuffle"
-                  onClick={() => { setNonce(n => n + 1); setI(0) }}>
-            <IShuffle size={16} />
-          </button>
-        }
+        onShuffle={() => shuffleFrom(i === 0 && !flipped ? 0 : i + 1)}
       />
 
       <div className="study-body">
         <div className="study-center">
           <div className="row g6 mb16 wrap-flex" style={{ justifyContent: 'center' }}>
-            <Chip on={scope === 'due'} onClick={() => { setScope('due'); setI(0) }}>Due first</Chip>
-            <Chip on={scope === 'all'} onClick={() => { setScope('all'); setI(0) }}>All cards</Chip>
-            <Chip on={scope === 'starred'} onClick={() => { setScope('starred'); setI(0) }}>Starred</Chip>
+            <Chip on={scope === 'due'} onClick={() => { if (scope !== 'due') restart('due') }}>
+              {anki ? 'Due + new' : 'Due first'}
+            </Chip>
+            <Chip on={scope === 'all'} onClick={() => { if (scope !== 'all') restart('all') }}>
+              {anki ? 'Practice ahead' : 'All cards'}
+            </Chip>
+            <Chip on={scope === 'starred'} onClick={() => { if (scope !== 'starred') restart('starred') }}>Starred</Chip>
             <Chip on={flipFirst} onClick={() => setFlipFirst(v => !v)}>
               {flipFirst ? 'Definition first' : 'Term first'}
             </Chip>
@@ -139,9 +168,9 @@ export default function Flashcards({ id }: { id: string }) {
                     </button>
                   )}
                   <button className="btn btn-ghost btn-icon btn-sm" aria-label="Star"
-                          style={{ color: card.starred ? 'var(--amber)' : undefined }}
+                          style={{ color: liveCard?.starred ? 'var(--amber)' : undefined }}
                           onClick={() => toggleStar(set.id, card.id)}>
-                    <IStar size={15} filled={card.starred} />
+                    <IStar size={15} filled={liveCard?.starred} />
                   </button>
                 </div>
                 <div className={front.length > 90 ? 'flip-text flip-text-sm' : 'flip-text'}>{front}</div>
@@ -171,13 +200,19 @@ export default function Flashcards({ id }: { id: string }) {
               <div className="eyebrow ta-c mb8">How well did you know it?</div>
               <div className="grid4 g8">
                 {GRADES.map(g => (
-                  <button key={g.g} className={`btn btn-lg ${g.cls}`} onClick={() => grade(g.g)}>
-                    {g.label} <span className="mono dim">{g.key}</span>
+                  <button key={g.g} className={`btn btn-lg ${g.cls}`} onClick={() => grade(g.g)}
+                          style={anki ? { flexDirection: 'column', gap: 2 } : undefined}>
+                    <span>{g.label} <span className="mono dim">{g.key}</span></span>
+                    {anki && liveCard && (
+                      <small className="muted">{untilTime(schedule(liveCard, g.g, Date.now(), true).due ?? null)}</small>
+                    )}
                   </button>
                 ))}
               </div>
               <div className="hint ta-c mt8">
-                "Again" brings it back in ten minutes. "Easy" pushes it furthest out.
+                {anki
+                  ? 'Short reviews can come back in this round. Easy clears extra practice from earlier misses.'
+                  : '"Again" prioritizes this card for future practice.'}
               </div>
             </div>
           ) : (

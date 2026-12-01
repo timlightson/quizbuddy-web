@@ -19,6 +19,7 @@ export interface Card {
   seen: number          // total times reviewed
   correct: number       // total correct
   lastResult?: 'right' | 'wrong'
+  recovery?: number     // solid recalls still needed after a miss
 }
 
 export interface StudySet {

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Card } from '../lib/types'
-import { buildQueue, gradeAnswer, masteryOf, MASTERY_LABEL } from '../lib/srs'
-import { sample, shuffle, plural, pct } from '../lib/utils'
+import { studyOrder, gradeAnswer, masteryOf, MASTERY_LABEL } from '../lib/srs'
+import { sample, shuffle, pct, plural } from '../lib/utils'
 import { speak } from '../lib/tts'
 import { sfx } from '../lib/sound'
 import { explainMiss, hasAi, resolveConfig, AIError } from '../lib/ai'
 import { navigate, Empty, Spinner } from '../components/ui'
-import { StudyHead, Summary, useSessionLog, useCardPool } from '../components/study'
+import { StudyHead, Summary, useSessionLog, useCardPool, useStudyQueue } from '../components/study'
 import { IBrain, ISpeaker, ISpark, ICheck, IX } from '../components/Icons'
 
 type Kind = 'choice' | 'written'
@@ -21,10 +21,8 @@ function kindFor(c: Card): Kind {
 function buildQ(card: Card, pool: Card[]): Q {
   const kind = kindFor(card)
   if (kind === 'written') return { card, kind, options: [] }
-  const distractors = sample(
-    pool.filter(c => c.id !== card.id && c.def.trim() && c.def !== card.def),
-    3,
-  ).map(c => c.def)
+  const distractors = sample([...new Set(pool.map(c => c.def).filter(def => def !== card.def))], 3)
+  if (distractors.length < 2) return { card, kind: 'written', options: [] }
   return { card, kind, options: shuffle([card.def, ...distractors]) }
 }
 
@@ -37,8 +35,9 @@ export default function Learn({ id }: { id: string }) {
   const [nonce, setNonce] = useState(0)
   const pool = useCardPool(set?.cards, nonce)
 
-  const [queue, setQueue] = useState<Card[]>([])
-  const [done, setDone] = useState(0)
+  const initial = useMemo(() => studyOrder(pool), [pool])
+  const { cards: queue, shuffleFrom } = useStudyQueue(initial)
+  const [index, setIndex] = useState(0)
   const [right, setRight] = useState(0)
   const [asked, setAsked] = useState(0)
   const [typed, setTyped] = useState('')
@@ -46,17 +45,9 @@ export default function Learn({ id }: { id: string }) {
   const [picked, setPicked] = useState<string | null>(null)
   const [coach, setCoach] = useState('')
   const [coaching, setCoaching] = useState(false)
-  const [finished, setFinished] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  // Seed the queue from each freshly dealt pool.
-  useEffect(() => {
-    if (pool.length) setQueue(buildQueue(pool, settings))
-    // Settings changes mid-round shouldn't re-deal the queue.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pool])
-
-  const target = queue[0]
+  const target = queue[index]
   const q = useMemo(() => (target ? buildQ(target, pool) : null), [target, pool])
 
   useEffect(() => {
@@ -68,17 +59,15 @@ export default function Learn({ id }: { id: string }) {
       action={<button className="btn" onClick={() => navigate('/')}>Home</button>} /></div>
   }
 
-  if (pool.length < 4) {
+  if (!pool.length) {
     return (
       <div className="wrap">
         <Empty icon={<IBrain size={22} />} title="Not enough cards yet"
-               body="Learn mode needs at least 4 complete cards so it can build believable wrong answers."
+               body="Add a card with both a term and a definition."
                action={<button className="btn" onClick={() => navigate(`/set/${set.id}/edit`)}>Add cards</button>} />
       </div>
     )
   }
-
-  const total = asked + queue.length
 
   const settle = (v: 'correct' | 'close' | 'wrong', card: Card) => {
     setVerdict(v)
@@ -89,7 +78,6 @@ export default function Learn({ id }: { id: string }) {
       setRight(n => n + 1)
       if (settings.soundEnabled) sfx.right()
       review(set.id, card.id, v === 'correct' ? 'good' : 'hard')
-      setDone(n => n + 1)
     } else {
       if (settings.soundEnabled) sfx.wrong()
       review(set.id, card.id, 'again')
@@ -98,13 +86,7 @@ export default function Learn({ id }: { id: string }) {
 
   const next = () => {
     setVerdict(null); setTyped(''); setPicked(null); setCoach('')
-    setQueue(qs => {
-      const [head, ...rest] = qs
-      // A missed card goes to the back of the line rather than out of the round.
-      const requeue = verdict === 'wrong' && head ? [...rest, head] : rest
-      if (requeue.length === 0) setFinished(true)
-      return requeue
-    })
+    setIndex(n => n + 1)
   }
 
   const submitWritten = () => {
@@ -130,15 +112,15 @@ export default function Learn({ id }: { id: string }) {
     }
   }
 
-  if (finished || !q) {
+  if (!q) {
     return (
       <div className="study-shell">
-        <StudyHead title={set.title} subtitle="Learn" value={done} max={done || 1} setId={set.id} />
+        <StudyHead title={set.title} subtitle="Learn" value={asked} max={queue.length} setId={set.id} />
         <div className="study-body">
           <Summary
             title="Round complete"
             lines={[
-              { label: 'Cards learned', value: done },
+              { label: 'Correct', value: right },
               { label: 'Accuracy', value: `${pct(right, asked)}%`,
                 tone: pct(right, asked) >= 80 ? 'var(--green)' : undefined },
               { label: 'Questions asked', value: asked },
@@ -146,7 +128,7 @@ export default function Learn({ id }: { id: string }) {
             setId={set.id}
             onAgain={() => {
               setNonce(n => n + 1)
-              setDone(0); setRight(0); setAsked(0); setFinished(false)
+              setIndex(0); setRight(0); setAsked(0)
               setVerdict(null); setTyped(''); setPicked(null); setCoach('')
             }}
             againLabel="Another round"
@@ -160,7 +142,8 @@ export default function Learn({ id }: { id: string }) {
     <div className="study-shell">
       <StudyHead
         title={set.title} subtitle="Learn"
-        value={done} max={total || 1} setId={set.id}
+        value={asked} max={queue.length} setId={set.id}
+        onShuffle={() => shuffleFrom(index === 0 && !verdict && !typed ? 0 : index + 1)}
         right={<span className="badge">{MASTERY_LABEL[masteryOf(q.card)]}</span>}
       />
 
@@ -249,7 +232,7 @@ export default function Learn({ id }: { id: string }) {
                   </div>
                 )}
                 {verdict === 'wrong' && (
-                  <div className="hint mt8">This card comes back later in the round.</div>
+                  <div className="hint mt8">This card gets priority in future practice.</div>
                 )}
               </div>
 
@@ -272,7 +255,7 @@ export default function Learn({ id }: { id: string }) {
           )}
 
           <div className="hint ta-c mt24">
-            {plural(queue.length, 'card')} left in this round · {pct(right, asked || 1)}% correct
+            {plural(queue.length - asked, 'card')} left in this round · {pct(right, asked)}% correct
           </div>
         </div>
       </div>
