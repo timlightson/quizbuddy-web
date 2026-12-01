@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { session, device } from './accountSession'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import type { AppState, Card, Folder, GameKind, ID, Settings, StudySet, TestResult } from './types'
 import { DEFAULT_SETTINGS } from './types'
 import { masteryOf, schedule, type Grade } from './srs'
@@ -220,7 +221,11 @@ export const useStore = create<AppState & Actions>()(
       resetAll: () => set({ ...emptyState }),
     }),
     {
-      name: 'quizbuddy:v1',
+      name: session ? 'quizbuddy:account-state' : 'quizbuddy:v1',
+      // Account snapshots and pending edits have their own revision-aware storage.
+      storage: createJSONStorage(() => session
+        ? { getItem: () => null, setItem: () => {}, removeItem: () => {} }
+        : localStorage),
       version: 2,
       /**
        * v1 dropped the sample sets into everyone's library on first load. They
@@ -248,7 +253,8 @@ export const useStore = create<AppState & Actions>()(
       },
       // Recompute cached mastery on load so a schema tweak can't leave stale badges.
       merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<AppState>
+        const initial = session && { ...session.library, settings: { ...DEFAULT_SETTINGS, ...device, ...session.library.preferences, onboarded: true } }
+        const p = (persisted ?? initial ?? {}) as Partial<AppState>
         const merged = { ...current, ...p, settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) } }
         // Older saves stored a single Anthropic key; fold it into the keyring.
         const st = merged.settings

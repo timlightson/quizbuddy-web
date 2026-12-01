@@ -8,6 +8,16 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   base: process.env.GITHUB_ACTIONS ? '/quizbuddy-web/' : '/',
   plugins: [react()],
-  server: { port: 5173 },
+  server: {
+    port: 5173,
+    proxy: {
+      '/account-api': {
+        target: 'https://quizbuddy-account-sync.timmylightson.chatgpt.site',
+        changeOrigin: true,
+        rewrite: path => path.replace(/^\/account-api/, ''),
+        headers: { origin: 'https://timlightson.github.io' },
+      },
+    },
+  },
   build: { chunkSizeWarningLimit: 700 },
 })

@@ -118,7 +118,7 @@ export default function Dashboard() {
         <Empty
           icon={<ICards size={22} />}
           title="Your library is empty"
-          body="Upload a PDF or a photo of your notes and let AI draft the cards, write them yourself, or borrow a ready-made set from the demo. Everything stays on this device."
+          body="Upload a PDF or a photo of your notes and let AI draft the cards, write them yourself, or borrow a ready-made set from the demo."
           action={
             <div className="col g10" style={{ alignItems: 'center' }}>
               <div className="row g8 wrap-flex" style={{ justifyContent: 'center' }}>

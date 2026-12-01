@@ -1,3 +1,5 @@
+import AccountPanel from '../components/AccountPanel'
+import { session } from '../lib/accountSession'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { AppState, Settings } from '../lib/types'
@@ -101,9 +103,10 @@ export default function SettingsPage() {
     <div className="wrap wrap-narrow">
       <div className="h1 mb4">Settings</div>
       <div className="body-lg mb32">
-        Everything is stored on this device. Nothing is uploaded and there is no account.
+        Manage your library, study preferences and AI provider.
       </div>
 
+      <AccountPanel />
       <div className="eyebrow mb8">Appearance</div>
       <div className="card card-pad mb24">
         <Row title="Theme">
@@ -381,13 +384,13 @@ export default function SettingsPage() {
         <Row title="Start over" hint="Deletes every set, all progress, and all scores. Your settings are kept.">
           <button className="btn btn-danger btn-sm" onClick={() => confirm({
             title: 'Delete everything?',
-            body: 'All your sets, progress, and scores are removed and the starter sets come back. Export a backup first if you might want any of it.',
+            body: session ? 'This removes the sets, progress and scores from your synced account. Export a backup first if you need a copy.' : 'This removes the sets, progress and scores on this device. Export a backup first if you need a copy.',
             run: () => { resetAll(); toast('Reset complete') },
           })}><ITrash size={14} /> Reset app</button>
         </Row>
       </div>
 
-      <div className="hint ta-c">QuizBuddy · local-first · no ads, no accounts, no paywall</div>
+      <div className="hint ta-c">QuizBuddy · local-first · optional account sync</div>
       {dialog}
     </div>
   )

@@ -49,19 +49,19 @@ const ROWS: [string, boolean | string, boolean | string][] = [
   ['True spaced repetition (SM-2)', false, true],
   ['AI decks from your own PDFs and photos', 'Paid', true],
   ['Offline after first load', 'Paid', true],
-  ['Your data leaves your device', 'Always', 'Never'],
+  ['Study without an account', 'Limited', true],
   ['Price', '$35.99 / year', 'Free forever'],
 ]
 
 const FAQ = [
   ['Is it really free?',
-   'Yes. There is no paid tier, no account, and no ads. It is open source under the MIT license — you can read every line, fork it, or run it yourself.'],
+   'Yes. Study for free, with or without an account. It is open source under the MIT license — you can read every line, fork it, or run it yourself.'],
   ['Do I need an account?',
-   'No. Your sets live in your browser’s local storage. That also means clearing site data wipes them, so use Settings → Export for a backup before you do.'],
+   'You can study as a guest on this device. For automatic saves and access on another device, create an account in Settings.'],
   ['Do I need an API key?',
    'The eight study modes, stats, import and export work without an API key. Connect a model provider in Settings to generate decks with AI.'],
   ['Where do my uploaded files go?',
-   'Straight from your browser to Anthropic, and nowhere else. There is no backend here — this site is a static page. Nothing you upload touches a server we control, because there isn’t one.'],
+   'The AI provider you choose receives the notes you submit for generation. If you use account sync, QuizBuddy saves the resulting decks and your study progress.'],
   ['Can I import my existing Quizlet sets?',
    'Yes. Export from Quizlet as text, then paste into any set’s Import dialog. The parser guesses your separator and splits on its first occurrence, so commas inside definitions survive.'],
 ]
@@ -152,6 +152,7 @@ export default function Landing() {
           <span className="side-word">QuizBuddy</span>
         </div>
         <div className="grow" />
+        <button className="btn btn-ghost" onClick={() => navigate('/settings')}>Sign in</button>
         <a className="btn btn-ghost" href={REPO} target="_blank" rel="noreferrer">GitHub</a>
         <button className="btn btn-accent" onClick={enter}>
           Start studying <IChevR size={14} />
@@ -161,7 +162,7 @@ export default function Landing() {
       <div className="lp-wrap">
         <header className="lp-hero">
           <div className="lp-badge">
-            <b>FREE</b> No ads, no account, no paywall
+            <b>FREE</b> No ads or paywall
           </div>
           <h1 className="lp-h1">
             Everything Quizlet charges for,<br />
@@ -279,7 +280,7 @@ export default function Landing() {
             color: 'rgba(255,255,255,.9)', fontSize: 17,
             maxWidth: 460, margin: '14px auto 26px', lineHeight: 1.55,
           }}>
-            No account, no card, no trial that expires. Just open it.
+            Start as a guest or sign in to sync your library.
           </p>
           <button className="btn btn-lg" onClick={enter}
                   style={{ background: '#fff', color: '#16161d', borderColor: '#fff' }}>

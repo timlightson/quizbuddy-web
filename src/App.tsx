@@ -4,6 +4,7 @@ import {
   IChart, IGear, IHome, IPlus, IFolder, IMenu, IFlame, ISpark,
   ISearch, ICards, ITrophy, ILayers, IUpload, IChevR,
 } from './components/Icons'
+import { useSync } from './lib/accounts'
 import { useStore } from './lib/store'
 import { dueCount } from './lib/srs'
 import { dayKey, addDays, plural } from './lib/utils'
@@ -259,6 +260,7 @@ export default function App() {
   const streak = useStreak()
   const { level, into, span } = useLevel()
   const createSet = useStore(s => s.createSet)
+  const syncPhase = useSync(s => s.phase)
   const onboarded = useStore(s => s.settings.onboarded)
 
   useEffect(() => { setNavOpen(false) }, [seg.join('/')])
@@ -333,7 +335,8 @@ export default function App() {
           </div>
         )}
 
-        <Suspense fallback={<div className="wrap"><div className="hint">Loading…</div></div>}>
+        {['conflict','error','expired'].includes(syncPhase) && seg[0] !== 'settings' && <button className="btn" onClick={() => navigate('/settings')}>Account sync needs attention · Open Settings</button>}
+          <Suspense fallback={<div className="wrap"><div className="hint">Loading…</div></div>}>
           {view()}
         </Suspense>
       </main>

@@ -2,17 +2,11 @@
 
 **[Open the app →](https://timlightson.github.io/quizbuddy-web/)**
 
-A study app you own. Flashcards, adaptive learning, generated tests, and three
-games — with real spaced repetition underneath. No ads, no account, no paywall,
-no "upgrade to see your progress."
+Study with flashcards, adaptive learning, generated tests and three games. You can use all eight study modes as a guest.
 
-Everything lives in your browser's local storage. There's no backend, so nothing
-is uploaded and it works offline. The hosted copy is the same static build you
-get from `npm run build` — it has no server to talk to either.
+For automatic cloud saves, open **Settings → Account → Create account** on the device with your existing sets. Sign in with the same username and password on another device to open your library. Sets, progress, scores, folders and study preferences sync. AI provider keys stay in your browser. Guest libraries stay on their original device.
 
-![MIT licensed](https://img.shields.io/badge/license-MIT-blue)
-![No tracking](https://img.shields.io/badge/tracking-none-brightgreen)
-![Static site](https://img.shields.io/badge/backend-none-lightgrey)
+The frontend runs on GitHub Pages. The account service stores each library with a revision number, so two devices editing the same library get a choice before either copy is replaced. Each cloud library can hold up to 1.5 MB. Keep your password safe because accounts have no email recovery.
 
 ## Running it locally
 
