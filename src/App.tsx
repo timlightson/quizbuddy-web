@@ -1,4 +1,4 @@
-import { PRACTICE_MODES } from './components/practiceModes'
+import { DEEP_TECHNIQUES, MIXED_REVIEW, PRACTICE_MODES } from './components/practiceModes'
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { useRoute, navigate, ToastHost } from './components/ui'
 import {
@@ -27,6 +27,7 @@ const Meteor = lazy(() => import('./routes/Meteor'))
 const Rush = lazy(() => import('./routes/Rush'))
 const Stats = lazy(() => import('./routes/Stats'))
 const Practice = lazy(() => import('./routes/Practice'))
+const MixedReview = lazy(() => import('./routes/Practice').then(module => ({default:module.MixedReview})))
 const SettingsPage = lazy(() => import('./routes/Settings'))
 
 /** Consecutive days with at least one review, counting back from today. */
@@ -199,6 +200,9 @@ function Sidebar({ open, close }: { open: boolean; close: () => void }) {
       <button className="side-item" data-on={at('create') || at('studio')} onClick={() => goTo('/create')}>
         <ISpark /> Create
       </button>
+      <button className="side-item" data-on={at('mixed-review')} onClick={() => goTo('/mixed-review')}>
+        <MIXED_REVIEW.icon /> Mixed Review
+      </button>
       <button className="side-item" data-on={at('stats')} onClick={() => goTo('/stats')}>
         <IChart /> Progress
       </button>
@@ -278,6 +282,7 @@ export default function App() {
     const [a, b, c] = seg
     if (!a) return <Dashboard />
     if (a === 'create' || a === 'studio') return <Create />
+    if (a === 'mixed-review') return <MixedReview key={b ?? 'library'} initialId={b}/>
     if (a === 'demo') return <Demo />
     if (a === 'stats') return <Stats />
     if (a === 'settings') return <SettingsPage />
@@ -295,6 +300,9 @@ export default function App() {
       }
       const practice = PRACTICE_MODES.find(mode => mode.key === b)
       if (practice) return <Practice key={`${b}-${c}`} mode={practice.key} id={c}/>
+      if (b === 'mix') return <MixedReview key={c} initialId={c}/>
+      if (DEEP_TECHNIQUES.some(technique => technique.key === b)) return <Practice key={`deep-${c}`} mode="deep" id={c}/>
+      return <SetView key={c} id={c}/>
     }
     return <Dashboard />
   }

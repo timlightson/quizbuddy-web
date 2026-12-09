@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Card } from '../lib/types'
 import { studyOrder, gradeAnswer, masteryOf, MASTERY_LABEL } from '../lib/srs'
-import { sample, shuffle, pct, plural } from '../lib/utils'
+import { cardSides, choiceOptions } from '../lib/practice'
+import { pct, plural } from '../lib/utils'
 import { speak } from '../lib/tts'
 import { sfx } from '../lib/sound'
 import { explainMiss, hasAi, resolveConfig, AIError } from '../lib/ai'
@@ -11,19 +12,18 @@ import { StudyHead, Summary, useSessionLog, useCardPool, useStudyQueue } from '.
 import { IBrain, ISpeaker, ISpark, ICheck, IX } from '../components/Icons'
 
 type Kind = 'choice' | 'written'
-interface Q { card: Card; kind: Kind; options: string[] }
+interface Q { card: Card; kind: Kind; options: string[]; prompt: string; answer: string }
 
 /** Cards the user barely knows get recognition; known cards get recall. */
 function kindFor(c: Card): Kind {
   return masteryOf(c) <= 1 ? 'choice' : 'written'
 }
 
-function buildQ(card: Card, pool: Card[]): Q {
-  const kind = kindFor(card)
-  if (kind === 'written') return { card, kind, options: [] }
-  const distractors = sample([...new Set(pool.map(c => c.def).filter(def => def !== card.def))], 3)
-  if (distractors.length < 2) return { card, kind: 'written', options: [] }
-  return { card, kind, options: shuffle([card.def, ...distractors]) }
+function buildQ(card: Card, pool: Card[], reverse: boolean): Q {
+  const sides = cardSides(card, reverse)
+  const options = reverse || kindFor(card) === 'choice' ? choiceOptions(card, pool, reverse) : []
+  const kind = options.length >= (reverse ? 2 : 3) ? 'choice' : 'written'
+  return {card, kind, options, ...sides}
 }
 
 export default function Learn({ id }: { id: string }) {
@@ -32,6 +32,7 @@ export default function Learn({ id }: { id: string }) {
   const review = useStore(s => s.review)
   const record = useSessionLog()
 
+  const [reverse, setReverse] = useState(false)
   const [nonce, setNonce] = useState(0)
   const pool = useCardPool(set?.cards, nonce)
 
@@ -48,7 +49,7 @@ export default function Learn({ id }: { id: string }) {
   const inputRef = useRef<HTMLInputElement>(null)
 
   const target = queue[index]
-  const q = useMemo(() => (target ? buildQ(target, pool) : null), [target, pool])
+  const q = useMemo(() => (target ? buildQ(target, pool, reverse) : null), [target, pool, reverse])
 
   useEffect(() => {
     if (q?.kind === 'written' && !verdict) inputRef.current?.focus()
@@ -91,20 +92,20 @@ export default function Learn({ id }: { id: string }) {
 
   const submitWritten = () => {
     if (!q || verdict) return
-    settle(gradeAnswer(typed, q.card.def, settings.grading), q.card)
+    settle(gradeAnswer(typed, q.answer, reverse ? 'strict' : settings.grading), q.card)
   }
 
   const pick = (opt: string) => {
     if (!q || verdict) return
     setPicked(opt)
-    settle(opt === q.card.def ? 'correct' : 'wrong', q.card)
+    settle(opt === q.answer ? 'correct' : 'wrong', q.card)
   }
 
   const askCoach = async () => {
     if (!q) return
     setCoaching(true)
     try {
-      setCoach(await explainMiss(resolveConfig(settings), q.card.term, q.card.def, typed || picked || ''))
+      setCoach(await explainMiss(resolveConfig(settings), q.prompt, q.answer, typed || picked || ''))
     } catch (e) {
       setCoach(e instanceof AIError ? e.message : 'Could not reach Claude.')
     } finally {
@@ -149,18 +150,27 @@ export default function Learn({ id }: { id: string }) {
 
       <div className="study-body">
         <div className="study-center">
-          <div className="eyebrow mb12">
-            {q.kind === 'choice' ? 'Pick the definition' : 'Type the definition'}
+          <div className="row-between wrap-flex g8 mb12">
+            <div className="eyebrow">{q.kind === 'choice' ? 'Pick' : 'Type'} the {reverse ? 'term' : 'definition'}</div>
+            <label className="row g8 fs13">
+              <span>Answer with</span>
+              <select className="select" value={reverse ? 'term' : 'definition'} disabled={!!verdict}
+                onChange={e => {setReverse(e.target.value === 'term');setTyped('')}}>
+                <option value="definition">Definition (adaptive)</option>
+                <option value="term">Term (multiple choice)</option>
+              </select>
+            </label>
           </div>
+          {reverse && q.kind === 'written' && <p className="hint mb8">This card needs more distinct terms for choices. Type the term to practice it.</p>}
 
           <div className="card card-pad mb24" style={{ padding: '28px 26px' }}>
             <div className="row-between">
               <div className="display" style={{ fontSize: 'clamp(22px, 3vw, 30px)' }}>
-                {q.card.term}
+                {q.prompt}
               </div>
               {settings.ttsEnabled && (
                 <button className="btn btn-ghost btn-icon" aria-label="Speak"
-                        onClick={() => speak(q.card.term, set.termLang, settings.ttsRate)}>
+                        onClick={() => speak(q.prompt, reverse ? set.defLang : set.termLang, settings.ttsRate)}>
                   <ISpeaker size={16} />
                 </button>
               )}
@@ -173,7 +183,7 @@ export default function Learn({ id }: { id: string }) {
               {q.options.map((opt, n) => {
                 let state: string | undefined
                 if (verdict) {
-                  if (opt === q.card.def) state = 'correct'
+                  if (opt === q.answer) state = 'correct'
                   else if (opt === picked) state = 'wrong'
                   else state = 'muted'
                 }
@@ -190,7 +200,7 @@ export default function Learn({ id }: { id: string }) {
             <div>
               <input
                 ref={inputRef} className="input input-lg"
-                placeholder="Type what it means…" value={typed}
+                placeholder={reverse ? 'Type the term…' : 'Type what it means…'} value={typed}
                 disabled={!!verdict}
                 onChange={e => setTyped(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') verdict ? next() : submitWritten() }}
@@ -228,7 +238,7 @@ export default function Learn({ id }: { id: string }) {
                 </div>
                 {verdict !== 'correct' && (
                   <div className="fs14">
-                    <span className="muted">Answer: </span>{q.card.def}
+                    <span className="muted">Answer: </span>{q.answer}
                   </div>
                 )}
                 {verdict === 'wrong' && (

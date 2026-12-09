@@ -69,13 +69,23 @@ export function neighbors(target: StudyItem, pool: StudyItem[]) {
     .map(({item}) => item)
 }
 
-export function orderSteps(text: string) {
-  return text.split(/\s*(?:→|->|⇒|\r?\n)\s*/u).map(step => step.trim()).filter(Boolean)
+export function cardSides(card: Card, reverse: boolean) {
+  return reverse ? {prompt:card.def, answer:card.term} : {prompt:card.term, answer:card.def}
 }
 
-export function scrambled<T>(items: T[]): T[] {
-  const result = shuffle(items)
-  return result.every((item,i) => item === items[i]) && items.length > 1
-    ? [...result.slice(1), result[0]]
-    : result
+export function choiceOptions(card: Card, pool: Card[], reverse: boolean) {
+  const {prompt, answer} = cardSides(card, reverse)
+  const key = (text: string) => normalize(text) || text.trim()
+  const promptKey = key(prompt)
+  const seen = new Set([key(answer)])
+  const distractors: string[] = []
+  for (const candidate of shuffle(pool)) {
+    const sides = cardSides(candidate, reverse)
+    const answerKey = key(sides.answer)
+    if (!answerKey || key(sides.prompt) === promptKey || seen.has(answerKey)) continue
+    seen.add(answerKey)
+    distractors.push(sides.answer)
+    if (distractors.length === 3) break
+  }
+  return shuffle([answer, ...distractors])
 }

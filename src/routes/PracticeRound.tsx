@@ -3,15 +3,16 @@ import { Empty, navigate } from '../components/ui'
 import { StudyHead, useSessionLog } from '../components/study'
 import { useStore } from '../lib/store'
 import { gradeAnswer, normalize, type Grade } from '../lib/srs'
-import { isTrouble, makeBlank, neighbors, type StudyItem } from '../lib/practice'
+import { cardSides, choiceOptions, isTrouble, makeBlank, neighbors, type StudyItem } from '../lib/practice'
 import { pct, shuffle } from '../lib/utils'
-import { PRACTICE_MODES, type PracticeMode } from '../components/practiceModes'
+import { DEEP_TECHNIQUES, MIXED_REVIEW, PRACTICE_MODES, type DeepTechnique, type PracticeMode } from '../components/practiceModes'
 
-export type RoundMode = Exclude<PracticeMode, 'dump' | 'sequence' | 'diagram'>
+type RoundMode = Exclude<PracticeMode, 'deep'> | Exclude<DeepTechnique, 'dump'> | 'mix'
+export type AnswerFormat = 'typed' | 'choice'
 type Question = { item: StudyItem; peer?: StudyItem; swapped?: boolean; blank?: NonNullable<ReturnType<typeof makeBlank>>; retry?: boolean }
 type Result = { question: Question; correct: boolean; confident: boolean }
 
-function makeQuestions(mode: RoundMode, items: StudyItem[]) {
+function makeQuestions(mode: RoundMode, items: StudyItem[], limit: number) {
   const pool = mode === 'repair' ? items.filter(isTrouble) : items
   const termUses = new Map<string, number>()
   const definitionUses = new Map<string, number>()
@@ -35,16 +36,22 @@ function makeQuestions(mode: RoundMode, items: StudyItem[]) {
           termUses.get(normalize(candidate.card.term)) === 1))
       if (peer) questions.push({item, peer, swapped: mode === 'swap' && Math.random() < 0.5})
     } else questions.push({item})
-    if (questions.length === (mode === 'quest' ? 9 : 15)) break
+    if (questions.length === limit) break
   }
   return questions
 }
 
-export default function PracticeRound({ mode, items, setId, title, onRestart }: {
+export default function PracticeRound({
+  mode, items, setId, title, onRestart, restartLabel = 'New round', onExit,
+  format = 'typed', reverse = true, limit = mode === 'quest' ? 9 : 15,
+}: {
   mode: RoundMode; items: StudyItem[]; setId: string; title: string; onRestart: () => void
+  restartLabel?: string; onExit?: () => void; format?: AnswerFormat; reverse?: boolean; limit?: number
 }) {
-  const meta = PRACTICE_MODES.find(entry => entry.key === mode)!
-  const [questions, setQuestions] = useState(() => makeQuestions(mode, items))
+  const meta = [...PRACTICE_MODES, ...DEEP_TECHNIQUES, MIXED_REVIEW].find(entry => entry.key === mode)!
+  const [questions, setQuestions] = useState(() => makeQuestions(mode, items, limit))
+  const [pool] = useState(() => items.map(item => item.card))
+  const back = onExit ?? (() => navigate(`/set/${setId}`))
   const mainCount = useState(questions.length)[0]
   const [results, setResults] = useState<Result[]>([])
   const [streak, setStreak] = useState(0)
@@ -60,7 +67,7 @@ export default function PracticeRound({ mode, items, setId, title, onRestart }: 
         ? 'Add a longer definition or wrap the detail you want to hide in {{double braces}}.'
         : 'Add complete cards with distinct terms and definitions to play this mode.'
     return <div className="wrap"><Empty icon={<meta.icon size={22}/>} title={mode === 'repair' ? 'No misses to review yet' : 'No eligible cards'}
-      body={body} action={<button className="btn" onClick={() => navigate(`/set/${setId}`)}>Back to set</button>}/></div>
+      body={body} action={<button className="btn" onClick={back}>{onExit ? restartLabel : 'Back to set'}</button>}/></div>
   }
 
   function finish(grade: Grade, confident: boolean, correct: boolean) {
@@ -85,8 +92,8 @@ export default function PracticeRound({ mode, items, setId, title, onRestart }: 
   const surprises = results.filter(result => result.confident && !result.correct)
 
   return <div className="study-shell">
-    <StudyHead title={title} subtitle={meta.name} value={results.length} max={questions.length} setId={setId}
-      onShuffle={mode !== 'quest' && question ? () => setQuestions(queue =>
+    <StudyHead title={title} subtitle={meta.name} value={results.length} max={questions.length} setId={setId} onExit={onExit}
+      onShuffle={mode !== 'quest' && mode !== 'mix' && question ? () => setQuestions(queue =>
         [...queue.slice(0, results.length + 1), ...shuffle(queue.slice(results.length + 1))]) : undefined}/>
     <div className="study-body">
       <div className="study-center">
@@ -107,8 +114,8 @@ export default function PracticeRound({ mode, items, setId, title, onRestart }: 
             </div>
           </>}
           {mode === 'mix' && <div className="hint mb8">From {question.item.source}</div>}
-          {question.retry && mode !== 'quest' && <div className="eyebrow mb8">Retry from memory</div>}
-          <QuestionCard key={results.length} mode={mode} question={question} onFinish={finish}/>
+          {question.retry && mode !== 'quest' && <div className="eyebrow mb8">Retry missed card</div>}
+          <QuestionCard key={results.length} mode={mode} question={question} onFinish={finish} format={format} reverse={reverse} pool={pool}/>
         </> : <div className="card card-pad">
           <h1 className="h2 mb16">{mode === 'quest' ? (remaining.length ? 'Quest finished' : 'Quest cleared') : 'Round complete'}</h1>
           <div className="grid3 g12 mb16">
@@ -126,8 +133,8 @@ export default function PracticeRound({ mode, items, setId, title, onRestart }: 
             <ul>{remaining.map(({question}) => <li key={question.item.card.id}>{question.item.card.term}</li>)}</ul>
           </div>}
           <div className="row g8 wrap-flex">
-            <button className="btn" onClick={() => navigate(`/set/${setId}`)}>Back to set</button>
-            <button className="btn btn-accent" onClick={onRestart}>New round</button>
+            {!onExit && <button className="btn" onClick={back}>Back to set</button>}
+            <button className="btn btn-accent" onClick={onRestart}>{restartLabel}</button>
           </div>
         </div>}
       </div>
@@ -135,8 +142,9 @@ export default function PracticeRound({ mode, items, setId, title, onRestart }: 
   </div>
 }
 
-function QuestionCard({ mode, question, onFinish }: {
-  mode: RoundMode; question: Question; onFinish: (grade: Grade, confident: boolean, correct: boolean) => void
+function QuestionCard({ mode, question, onFinish, format, reverse, pool }: {
+  mode: RoundMode; question: Question; format: AnswerFormat; reverse: boolean; pool: StudyItem['card'][]
+  onFinish: (grade: Grade, confident: boolean, correct: boolean) => void
 }) {
   const {item:{card}, blank, peer, swapped} = question
   const grading = useStore(s => s.settings.grading)
@@ -148,16 +156,20 @@ function QuestionCard({ mode, question, onFinish }: {
   const narrative = mode === 'teach' || mode === 'contrast'
   const actualSwap = mode === 'swap' && !question.retry
   const chosen = actualSwap && swapped ? peer!.card : card
-  const expected = blank?.answer ?? chosen.term
-  const prompt = blank?.prompt ?? (actualSwap || !narrative ? chosen.def : card.term)
+  const sides = cardSides(chosen, reverse)
+  const expected = blank?.answer ?? sides.answer
+  const prompt = blank?.prompt ?? (narrative ? card.term : sides.prompt)
+  const [options] = useState(() => format === 'choice' && !narrative && !blank ? choiceOptions(chosen,pool,reverse) : [])
+  const hasChoices = options.length > 1
   const confidenceNeeded = mode === 'confidence' && !confidence
+  const answering = !confidenceNeeded && (!actualSwap || (match === false && swapped)) && verdict === null && !revealed
   const grade = (ok: boolean, partial = false) => onFinish(ok ? partial ? 'hard' : 'good' : 'again', confidence === 'sure', ok)
   const typedCorrect = () => normalize(typed) === normalize(expected) ||
     (!blank && expected.length > 10 && gradeAnswer(typed, expected, grading) === 'correct')
 
   return <div className="card card-pad practice-question">
     <div className="eyebrow mb8">{blank ? blank.cue : mode === 'teach' ? 'Explain how it works or give an example'
-      : mode === 'contrast' ? 'Explain the difference' : actualSwap ? 'Do these belong together?' : 'Recall the term'}</div>
+      : mode === 'contrast' ? 'Explain the difference' : actualSwap ? 'Do these belong together?' : reverse ? 'Recall the term' : 'Recall the definition'}</div>
     {actualSwap && <div className="h3 mb8">{card.term}</div>}
     <div className="practice-prompt mb16">{prompt}{mode === 'contrast' && <><span className="muted"> vs. </span>{peer!.card.term}</>}</div>
 
@@ -175,13 +187,23 @@ function QuestionCard({ mode, question, onFinish }: {
       <button className="btn" onClick={() => {setMatch(false); if (!swapped) setVerdict(false)}}>Something’s swapped</button>
     </div>}
 
-    {!confidenceNeeded && (!actualSwap || (match === false && swapped)) && verdict === null && !revealed && (
+    {answering && hasChoices && <div className="col g8">
+      {actualSwap && <p className="hint">Which term actually fits?</p>}
+      {options.map((option,index) => <button className="choice" key={option}
+        onClick={() => {setTyped(option);setVerdict(option === expected)}}>
+        <span className="choice-key">{index + 1}</span><span>{option}</span>
+      </button>)}
+      <button className="btn" onClick={() => setVerdict(false)}>Show answer</button>
+    </div>}
+
+    {answering && !hasChoices && (
       <form onSubmit={e => { e.preventDefault(); if (typed.trim()) narrative ? setRevealed(true) : setVerdict(typedCorrect()) }}>
+        {format === 'choice' && <p className="hint mb8">There aren’t enough distinct answers for choices on this card. Type your answer instead.</p>}
         {narrative
           ? <textarea className="textarea" rows={5} aria-label="Your explanation" placeholder="Write your explanation…"
               value={typed} onChange={e => setTyped(e.target.value)}/>
-          : <input autoFocus className="input input-lg" autoComplete="off" aria-label={blank ? 'Missing detail' : 'Answer term'}
-              placeholder={actualSwap ? 'Which term actually fits?' : blank ? 'Type the missing detail' : 'Type the term'}
+          : <input autoFocus className="input input-lg" autoComplete="off" aria-label={blank ? 'Missing detail' : reverse ? 'Answer term' : 'Answer definition'}
+              placeholder={actualSwap ? 'Which term actually fits?' : blank ? 'Type the missing detail' : reverse ? 'Type the term' : 'Type the definition'}
               value={typed} onChange={e => setTyped(e.target.value)}/>}
         <div className="row g8 wrap-flex mt12">
           <button className="btn btn-accent" disabled={!typed.trim()}>{narrative ? 'Compare with my cards' : 'Check answer'}</button>
@@ -205,7 +227,7 @@ function QuestionCard({ mode, question, onFinish }: {
           <button className="btn" onClick={() => grade(false)}>I missed something</button>
         </> : <>
           <button autoFocus className="btn btn-accent" onClick={() => grade(verdict === true, actualSwap && !swapped)}>Continue</button>
-          {verdict === false && typed.trim() && <button className="btn" onClick={() => grade(true)}>Count my answer</button>}
+          {verdict === false && !hasChoices && typed.trim() && <button className="btn" onClick={() => grade(true)}>Count my answer</button>}
         </>}
       </div>
     </div>}

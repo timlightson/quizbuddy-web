@@ -32,8 +32,8 @@ const FEATURES = [
   },
   {
     icon: IList, color: 'linear-gradient(140deg,#f472b6,#7c6cf0)',
-    title: '19 study modes',
-    body: 'Practice recall, explain ideas, learn from misses, rebuild processes, cover diagram labels, or play a study game.',
+    title: '12 study modes',
+    body: 'Fill in missing details, build a Deep Study session, or play a study game. Use Mixed Review to practice across decks.',
   },
   {
     icon: IChart, color: 'linear-gradient(140deg,#a3e635,#2fe0b0)',

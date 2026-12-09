@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Card } from '../lib/types'
-import { sample, shuffle } from '../lib/utils'
+import { cardSides, choiceOptions } from '../lib/practice'
 import { sfx } from '../lib/sound'
 import { navigate, Empty } from '../components/ui'
 import { StudyHead, Summary, useCardPool, useSessionLog } from '../components/study'
 import { IGame, IBolt } from '../components/Icons'
-import { createStudyDraw } from '../lib/srs'
+import { createStudyDraw, normalize } from '../lib/srs'
 
 const ROUND_MS = 60_000
 const PER_Q_MS = 8_000
 
-interface Q { card: Card; options: string[] }
+interface Q { card: Card; options: string[]; prompt: string; answer: string }
 
 export default function Rush({ id }: { id: string }) {
   const set = useStore(s => s.sets.find(x => x.id === id))
@@ -21,6 +21,8 @@ export default function Rush({ id }: { id: string }) {
   const review = useStore(s => s.review)
   const record = useSessionLog()
 
+  const [reverse, setReverse] = useState(false)
+  const [running, setRunning] = useState(false)
   const [nonce, setNonce] = useState(0)
   const pool = useCardPool(set?.cards, nonce)
 
@@ -43,23 +45,32 @@ export default function Rush({ id }: { id: string }) {
     return mine.length ? Math.max(...mine.map(s => s.value)) : null
   }, [scores, id])
 
+  const unavailable = useMemo(() => {
+    const sides = pool.map(card => {
+      const {prompt, answer} = cardSides(card, reverse)
+      return {id:card.id, prompt:normalize(prompt) || prompt.trim(), answer:normalize(answer) || answer.trim()}
+    })
+    return new Set(sides.filter(card => !sides.some(other =>
+      other.prompt !== card.prompt && other.answer !== card.answer)).map(card => card.id))
+  }, [pool,reverse])
+
   const nextQ = () => {
-    const card = deck.draw(useStore.getState().sets.find(s => s.id === id)?.cards ?? [])
+    const latest = new Map(useStore.getState().sets.find(s => s.id === id)?.cards.map(card => [card.id,card]))
+    const card = deck.draw(pool.map(card => ({...card, ...latest.get(card.id), term:card.term, def:card.def})), unavailable)
     if (!card) return
-    const distractors = sample([...new Set(pool.map(c => c.def).filter(def => def !== card.def))], 3)
     settled.current = false
-    setQ({ card, options: shuffle([card.def, ...distractors]) })
+    setQ({card, ...cardSides(card, reverse), options:choiceOptions(card,pool,reverse)})
     setPicked(null)
     setQLeft(PER_Q_MS)
   }
 
   useEffect(() => {
-    if (pool.length < 4) return
+    if (!running || pool.length < 4 || unavailable.size === pool.length) return
     deck.reset()
     setScore(0); setStreak(0); setBestStreak(0); setAsked(0); setRight(0)
     setLeft(ROUND_MS); setOver(false)
     nextQ()
-  }, [pool]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pool, running]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Round clock. Updaters stay pure — React re-invokes them, so a setState
   // or store write in here would fire more than once per tick.
@@ -85,7 +96,7 @@ export default function Rush({ id }: { id: string }) {
 
   useEffect(() => {
     if (over || picked === null) return
-    const timer = setTimeout(nextQ, picked === q?.card.def ? 380 : 900)
+    const timer = setTimeout(nextQ, picked === q?.answer ? 380 : 900)
     return () => clearTimeout(timer)
   }, [over, picked, q]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -106,12 +117,29 @@ export default function Rush({ id }: { id: string }) {
       action={<button className="btn" onClick={() => navigate(`/set/${set.id}/edit`)}>Add cards</button>} /></div>
   }
 
+  if (!running || unavailable.size === pool.length) {
+    return <div className="study-shell">
+      <StudyHead title={set.title} subtitle="Quiz Rush" value={0} max={1} setId={set.id}/>
+      <div className="study-body"><div className="study-center"><div className="card card-pad">
+        <h1 className="h2 mb12">Quiz Rush</h1>
+        <label className="label" htmlFor="rush-direction">Answer with</label>
+        <select id="rush-direction" className="select mb12" value={reverse ? 'term' : 'definition'}
+          onChange={e => setReverse(e.target.value === 'term')}>
+          <option value="definition">Definition from the term</option>
+          <option value="term">Term from the definition</option>
+        </select>
+        {unavailable.size === pool.length && <p className="hint mb12">This direction needs distinct prompts and answers to build choices.</p>}
+        <button className="btn btn-accent" disabled={unavailable.size === pool.length} onClick={() => setRunning(true)}>Start timer</button>
+      </div></div></div>
+    </div>
+  }
+
   const answer = (opt: string | null) => {
     if (!q || settled.current || over) return
     settled.current = true
     setPicked(opt ?? '')
     setAsked(n => n + 1)
-    const ok = opt === q.card.def
+    const ok = opt === q.answer
     const grade = ok ? 'good' : 'again'
     record(ok)
     deck.afterReview(q.card, grade)
@@ -147,6 +175,9 @@ export default function Rush({ id }: { id: string }) {
             onAgain={() => setNonce(n => n + 1)}
             againLabel="Play again"
           />
+          <div className="row g8 mt16" style={{justifyContent:'center'}}>
+            <button className="btn" onClick={() => {setQ(null);setRunning(false)}}>Change answer direction</button>
+          </div>
           {best !== null && <div className="hint ta-c mt16">Best for this set: {best}</div>}
         </div>
       </div>
@@ -185,9 +216,10 @@ export default function Rush({ id }: { id: string }) {
 
           {q && (
             <>
+              <div className="eyebrow mb8">{reverse ? 'Pick the term' : 'Pick the definition'}</div>
               <div className="card card-pad mb24 ta-c" style={{ padding: '32px 26px' }}>
                 <div className="display" style={{ fontSize: 'clamp(24px, 3.4vw, 34px)' }}>
-                  {q.card.term}
+                  {q.prompt}
                 </div>
               </div>
 
@@ -195,7 +227,7 @@ export default function Rush({ id }: { id: string }) {
                 {q.options.map((opt, n) => {
                   let state: string | undefined
                   if (picked !== null) {
-                    if (opt === q.card.def) state = 'correct'
+                    if (opt === q.answer) state = 'correct'
                     else if (opt === picked) state = 'wrong'
                     else state = 'muted'
                   }

@@ -6,15 +6,15 @@ import { IShuffle, IX } from './Icons'
 import { useStore } from '../lib/store'
 
 export function StudyHead({
-  title, subtitle, value, max, setId, right, onShuffle,
+  title, subtitle, value, max, setId, right, onShuffle, onExit,
 }: {
   title: string; subtitle?: string; value: number; max: number
-  setId: string; right?: ReactNode; onShuffle?: () => void
+  setId: string; right?: ReactNode; onShuffle?: () => void; onExit?: () => void
 }) {
   return (
     <div className="study-head">
       <button className="btn btn-ghost btn-icon" aria-label="Exit"
-              onClick={() => navigate(`/set/${setId}`)}>
+              onClick={onExit ?? (() => navigate(`/set/${setId}`))}>
         <IX size={17} />
       </button>
       <div style={{ minWidth: 0 }}>
