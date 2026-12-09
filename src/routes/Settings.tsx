@@ -1,3 +1,4 @@
+import { importMissingSets } from '../lib/accounts'
 import AccountPanel from '../components/AccountPanel'
 import { session } from '../lib/accountSession'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -84,14 +85,22 @@ export default function SettingsPage() {
     toast('Backup downloaded')
   }
 
-  const importFile = (f: File) => {
+  const importFile = (f: File, addOnly = false) => {
     const reader = new FileReader()
     reader.onload = () => {
       try {
         const data = JSON.parse(String(reader.result)) as Partial<AppState>
         if (!Array.isArray(data.sets)) throw new Error('no sets in file')
-        importState(data)
-        toast(`Restored ${data.sets.length} sets`)
+        if (data.sets.some(s => !s || typeof s.id !== 'string' || typeof s.title !== 'string' || !Array.isArray(s.cards))) {
+          throw new Error('Invalid sets')
+        }
+        if (addOnly) {
+          const added = importMissingSets(data)
+          toast(added ? `Added ${added} missing sets` : 'All sets in this backup are already here')
+        } else {
+          importState(data)
+          toast(`Restored ${data.sets.length} sets`)
+        }
       } catch {
         toast("That file doesn't look like a QuizBuddy backup")
       }
@@ -371,6 +380,14 @@ export default function SettingsPage() {
         <Row title="Back up everything"
              hint={`${sets.length} sets, ${sets.reduce((n, s) => n + s.cards.length, 0)} cards, plus all progress and scores.`}>
           <button className="btn btn-sm" onClick={exportAll}><IDownload size={14} /> Export JSON</button>
+        </Row>
+        <hr className="divider" />
+        <Row title="Add missing sets from a backup" hint="Adds decks that are missing from this library and keeps your current decks.">
+          <label className="btn btn-sm">
+            Add sets from JSON…
+            <input type="file" accept="application/json" aria-label="Add sets from JSON" style={{ position:'absolute', opacity:0, width:1, height:1 }}
+                   onChange={e => { const f = e.target.files?.[0]; if (f) importFile(f, true); e.target.value = '' }} />
+          </label>
         </Row>
         <hr className="divider" />
         <Row title="Restore from a backup" hint="Replaces your current sets with the ones in the file.">

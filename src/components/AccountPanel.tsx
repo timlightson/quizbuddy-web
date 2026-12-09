@@ -1,5 +1,6 @@
+import { toast } from './ui'
 import { useEffect, useState, type FormEvent } from 'react'
-import { authenticate, drafts, recover, resolveConflict, signOut, sync, useSync } from '../lib/accounts'
+import { authenticate, copyGuestSets, drafts, recover, resolveConflict, signOut, sync, useSync } from '../lib/accounts'
 import { session } from '../lib/accountSession'
 import { useStore } from '../lib/store'
 
@@ -11,7 +12,6 @@ export default function AccountPanel() {
   const [password, setPassword] = useState('')
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
-  const [recovered, setRecovered] = useState('')
   const [availableDrafts, setAvailableDrafts] = useState<string[]>([])
   useEffect(() => {
     let active = true
@@ -19,7 +19,7 @@ export default function AccountPanel() {
     refresh()
     window.addEventListener('storage', refresh)
     return () => { active = false; window.removeEventListener('storage', refresh) }
-  }, [phase, recovered])
+  }, [phase])
   async function run(fn: () => Promise<void>) {
     setError(''); setWorking(true)
     try { await fn() }
@@ -31,9 +31,8 @@ export default function AccountPanel() {
     void run(async () => { await authenticate(username, password, signup); setPassword('') })
   }
   async function choose(local: boolean) {
-    if (!window.confirm(local ? 'Replace the saved account library with the edits open here?' : 'Discard the edits open here and load the saved account library?')) return
+    if (!window.confirm(local ? 'Use this tab’s version of the conflicting edits?' : 'Use the account version of the conflicting edits?')) return
     await resolveConflict(local)
-    if (recovered && useSync.getState().phase === 'saved') { localStorage.removeItem(recovered); setRecovered('') }
   }
   return <section aria-labelledby="account-title" className="mb24">
     <h2 id="account-title" className="eyebrow mb8">Account</h2>
@@ -50,8 +49,12 @@ export default function AccountPanel() {
           <button className="btn" disabled={working} onClick={() => void run(() => choose(true))}>Keep this device’s edits</button>
         </div>}
         {phase === 'error' && <button className="btn mt12" onClick={() => void sync()}>Retry sync</button>}
+        <button className="btn mt12" onClick={() => {
+          const n = copyGuestSets()
+          toast(n ? 'Added ' + n + (n === 1 ? ' set from this browser' : ' sets from this browser') : 'No missing guest sets on this browser')
+        }}>Copy guest sets into account</button>
         {phase === 'saved' && availableDrafts.map((k,i) => <button key={k} className="btn mt12"
-          onClick={() => void run(async () => { await recover(k); setRecovered(k) })}>Review unsaved library {i+1}</button>)}
+          onClick={() => void run(async () => { await recover(k) })}>Recover missing sets from draft {i+1}</button>)}
       </>}
       {(!session || phase === 'expired') && <>
         {!session && <div className="row g8 wrap-flex">

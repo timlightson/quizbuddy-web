@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { session, device } from './accountSession'
-import { createJSONStorage, persist } from 'zustand/middleware'
+import { guestKey, guestStorage } from './guestStorage'
+import { persist } from 'zustand/middleware'
 import type { AppState, Card, Folder, GameKind, ID, Settings, StudySet, TestResult } from './types'
 import { DEFAULT_SETTINGS } from './types'
 import { masteryOf, schedule, type Grade } from './srs'
@@ -221,11 +222,13 @@ export const useStore = create<AppState & Actions>()(
       resetAll: () => set({ ...emptyState }),
     }),
     {
-      name: session ? 'quizbuddy:account-state' : 'quizbuddy:v1',
+      name: session ? 'quizbuddy:account-state' : guestKey,
       // Account snapshots and pending edits have their own revision-aware storage.
-      storage: createJSONStorage(() => session
+      storage: session
         ? { getItem: () => null, setItem: () => {}, removeItem: () => {} }
-        : localStorage),
+        : guestStorage,
+      partialize: ({ sets, folders, scores, tests, days, settings, lastStudied }) =>
+        ({ sets, folders, scores, tests, days, settings, lastStudied }),
       version: 2,
       /**
        * v1 dropped the sample sets into everyone's library on first load. They
