@@ -32,8 +32,8 @@ const FEATURES = [
   },
   {
     icon: IList, color: 'linear-gradient(140deg,#f472b6,#7c6cf0)',
-    title: 'Eight study modes',
-    body: 'Flashcards, Anki Study, Learn, Test, Write, and three games. Shuffle the questions or start with the cards that need the most practice.',
+    title: '19 study modes',
+    body: 'Practice recall, explain ideas, learn from misses, rebuild processes, cover diagram labels, or play a study game.',
   },
   {
     icon: IChart, color: 'linear-gradient(140deg,#a3e635,#2fe0b0)',
@@ -59,7 +59,7 @@ const FAQ = [
   ['Do I need an account?',
    'You can study as a guest on this device. For automatic saves and access on another device, create an account in Settings.'],
   ['Do I need an API key?',
-   'The eight study modes, stats, import and export work without an API key. Connect a model provider in Settings to generate decks with AI.'],
+   'Study modes, stats, import and export work without an API key. Connect a model provider in Settings to generate decks with AI.'],
   ['Where do my uploaded files go?',
    'The AI provider you choose receives the notes you submit for generation. If you use account sync, QuizBuddy saves the resulting decks and your study progress.'],
   ['Can I import my existing Quizlet sets?',
@@ -171,7 +171,7 @@ export default function Landing() {
           <p className="lp-sub">
             Upload your lecture notes — even a photo of your handwriting — and get a
             deck back in seconds. Then study it with spaced repetition, one-pass Learn,
-            or one of three study games.
+            or one of the study games.
           </p>
           <div className="row g10 mt24" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
             <button className="btn btn-accent btn-lg" onClick={toStudio}>

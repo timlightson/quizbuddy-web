@@ -2,7 +2,7 @@
 
 **[Open the app →](https://timlightson.github.io/quizbuddy-web/)**
 
-Study with flashcards, adaptive learning, generated tests and three games. You can use all eight study modes as a guest.
+Study with flashcards, adaptive learning, exam practice, diagrams, and games. All 19 modes work as a guest.
 
 For automatic cloud saves, open **Settings → Account → Create account** on the device with your existing sets. Sign in with the same username and password on another device to open your library. Sets, progress, scores, folders and study preferences sync. AI provider keys stay in your browser. Guest libraries stay on their original device.
 

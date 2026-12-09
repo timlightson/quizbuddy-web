@@ -1,3 +1,4 @@
+import { PRACTICE_MODES } from '../components/practiceModes'
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { MASTERY_LABEL, MASTERY_VAR, dueCount, isLeech, masteryOf } from '../lib/srs'
@@ -22,6 +23,10 @@ const MODES = [
   { key: 'rush',   name: 'Quiz Rush',  icon: IBolt,  sub: 'Speed round',          color: '#fb923c' },
 ] as const
 
+const GROUPS = ['Essentials', 'Deep study', 'Visual & process', 'Games'] as const
+const GAME_MODES: readonly string[] = ['match', 'meteor', 'rush']
+const ALL_MODES = [...MODES.map(mode => ({...mode, group: GAME_MODES.includes(mode.key) ? 'Games' : 'Essentials'})), ...PRACTICE_MODES]
+
 export default function SetView({ id }: { id: string }) {
   const set = useStore(s => s.sets.find(x => x.id === id))
   const settings = useStore(s => s.settings)
@@ -31,6 +36,9 @@ export default function SetView({ id }: { id: string }) {
   const resetProgress = useStore(s => s.resetProgress)
   const { confirm, dialog } = useConfirm()
   const [filter, setFilter] = useState<'all' | 'starred' | 'hard' | 'new'>('all')
+
+  const [group, setGroup] = useState<typeof GROUPS[number]>('Essentials')
+  const modes = ALL_MODES.filter(mode => mode.group === group)
 
   const counts = useMemo(() => {
     const c = [0, 0, 0, 0, 0]
@@ -61,7 +69,7 @@ export default function SetView({ id }: { id: string }) {
   })
 
   const start = (mode: string) => {
-    const minimum = ({ cards: 1, anki: 1, learn: 1, write: 1, match: 3, rush: 4 } as Record<string, number>)[mode] ?? 2
+    const minimum = ({ cards:1, anki:1, learn:1, write:1, match:3, rush:4, test:2, meteor:2, contrast:2, swap:2, sequence:0 } as Record<string, number>)[mode] ?? 1
     if (ready < minimum) { toast(`Add at least ${plural(minimum, 'complete card')} first`); return }
     navigate(`/study/${mode}/${set.id}`)
   }
@@ -111,14 +119,20 @@ export default function SetView({ id }: { id: string }) {
         </div>
       </div>
 
-      <div className="eyebrow mb12">Study modes</div>
-      <div className="mode-grid mb24">
-        {MODES.map(m => (
+      <div className="row-between wrap-flex g8 mb12">
+        <h2 className="eyebrow">Study modes</h2>
+        <div className="row g6 wrap-flex" role="group" aria-label="Study mode categories">
+          {GROUPS.map(category => <button key={category} className={`btn btn-sm ${group === category ? 'btn-primary' : ''}`}
+            aria-pressed={group === category} onClick={() => setGroup(category)}>{category}</button>)}
+        </div>
+      </div>
+      <div className="mode-grid study-mode-grid mb24">
+        {modes.map(m => (
           <button key={m.key} className="mode" onClick={() => start(m.key)}>
             <div className="mode-ic" style={{ background: m.color }}><m.icon size={17} /></div>
             <div style={{ minWidth: 0 }}>
               <div className="mode-name">{m.name}</div>
-              <div className="mode-sub trunc">{m.sub}</div>
+              <div className="mode-sub">{m.sub}</div>
             </div>
           </button>
         ))}

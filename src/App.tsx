@@ -1,3 +1,4 @@
+import { PRACTICE_MODES } from './components/practiceModes'
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { useRoute, navigate, ToastHost } from './components/ui'
 import {
@@ -25,6 +26,7 @@ const Match = lazy(() => import('./routes/Match'))
 const Meteor = lazy(() => import('./routes/Meteor'))
 const Rush = lazy(() => import('./routes/Rush'))
 const Stats = lazy(() => import('./routes/Stats'))
+const Practice = lazy(() => import('./routes/Practice'))
 const SettingsPage = lazy(() => import('./routes/Settings'))
 
 /** Consecutive days with at least one review, counting back from today. */
@@ -291,6 +293,8 @@ export default function App() {
         case 'meteor': return <Meteor key={c} id={c} />
         case 'rush':   return <Rush key={c} id={c} />
       }
+      const practice = PRACTICE_MODES.find(mode => mode.key === b)
+      if (practice) return <Practice key={`${b}-${c}`} mode={practice.key} id={c}/>
     }
     return <Dashboard />
   }

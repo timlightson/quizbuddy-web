@@ -1353,3 +1353,37 @@
     color: var(--accent-ink); transform: translateY(-1px);
   }
 }
+
+.study-mode-grid .mode-sub { white-space: normal; }
+.practice-question { overflow-wrap: anywhere; }
+.practice-prompt { font-size: clamp(16px, 2.5vw, 22px); white-space: pre-wrap; overflow-wrap: anywhere; }
+.practice-answer {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 14px 16px;
+  overflow-wrap: anywhere;
+}
+.practice-answer p { white-space: pre-wrap; }
+.practice-step { min-height: 40px; justify-content: flex-start; text-align: left; white-space: normal; height: auto; padding-block: 8px; }
+.practice-fieldset { min-width: 0; border: 0; padding: 0; }
+.practice-check { display: flex; gap: 10px; padding: 10px 0; align-items: flex-start; border-bottom: 1px solid var(--line); }
+.practice-check input { flex: none; margin-top: 4px; accent-color: var(--accent); }
+.practice-check .practice-prompt { display: block; font-size: 13px; }
+.quest-status { display: flex; gap: 8px 18px; flex-wrap: wrap; align-items: center; padding: 12px 16px; }
+.quest-status strong { margin-right: auto; }
+.quest-status span { font-variant-numeric: tabular-nums; }
+.diagram-board { position: relative; display: block; max-width: 100%; width: fit-content; padding: 0; border: 0; overflow: hidden; }
+.diagram-board img { display: block; width: auto; height: auto; max-width: 100%; max-height: 520px; object-fit: contain; }
+.diagram-board.editor:not(:disabled) { cursor: crosshair; }
+.diagram-board:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.diagram-mask { position: absolute; display: grid; place-items: center; background: #262636; color: #fff; pointer-events: none; }
+.diagram-mask.active { background: #4e3db4; outline: 2px solid #b7aafe; z-index: 1; }
+.diagram-pin, .diagram-cursor { position: absolute; transform: translate(-50%, -50%); pointer-events: none; z-index: 2; }
+.diagram-pin { width: 8px; height: 8px; border-radius: 100%; background: #654bd8; outline: 2px solid #fff; }
+.diagram-cursor { display: none; color: #fff; font-weight: bold; text-shadow: 0 0 3px #000, 0 0 5px #000; }
+.diagram-board:focus-visible .diagram-cursor { display: block; }
+
+.quest-rooms { display: grid; grid-template-columns: repeat(auto-fit,minmax(90px,1fr)); gap: 8px; }
+.quest-rooms > div { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); color: var(--ink-2); font-size: 13px; }
+.quest-rooms > div[data-cleared="true"] { background: var(--green-soft); border-color: var(--green-line); }
