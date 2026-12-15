@@ -2,10 +2,11 @@ import { create } from 'zustand'
 import { session, device, snapshot } from './accountSession'
 import { guestKey, guestStorage } from './guestStorage'
 import { persist } from 'zustand/middleware'
-import type { AppState, Card, Folder, GameKind, ID, Settings, StudySet, TestResult } from './types'
+import type { AppState, Card, CardSection, Folder, GameKind, ID, Settings, StudySet, TestResult } from './types'
 import { DEFAULT_SETTINGS } from './types'
 import { masteryOf, schedule, type Grade } from './srs'
 import { imageField, imageLibraryBudget, validCardImage, type CardSide } from './cardImages'
+import { hasSectionContent, sectionProgress } from './cardSections'
 import { delatex } from './latex'
 import { dayKey, uid } from './utils'
 import { blankCard, blankSet, freshCard } from './factory'
@@ -22,12 +23,14 @@ interface Actions {
   addCards: (setId: ID, cards: Card[]) => void
   updateCard: (setId: ID, cardId: ID, patch: Partial<Card>) => void
   setCardImage: (setId: ID, cardId: ID, side: CardSide, image?: string) => void
+  setSectionValue: (setId: ID, cardId: ID, sectionId: ID, value?: string) => void
+  removeSection: (setId: ID, sectionId: ID) => void
   removeCard: (setId: ID, cardId: ID) => void
   toggleStar: (setId: ID, cardId: ID) => void
   reorderCards: (setId: ID, from: number, to: number) => void
   resetProgress: (setId: ID, onlyIds?: ID[]) => void
 
-  review: (setId: ID, cardId: ID, grade: Grade, anki?: boolean) => void
+  review: (setId: ID, cardId: ID, grade: Grade, anki?: boolean, sectionId?: ID) => void
   logStudy: (ms: number, reviews: number, correct: number) => void
 
   createFolder: (name: string, color: string) => ID
@@ -41,6 +44,23 @@ interface Actions {
   loadSamples: () => number
   importState: (data: Partial<AppState>) => void
   resetAll: () => void
+}
+
+function checkImageBudget(state: AppState, setId: ID, cardId: ID, patch: Partial<Card>) {
+  const candidate = snapshot(state)
+  candidate.sets = state.sets.map(studySet => studySet.id !== setId ? studySet : {
+    ...studySet, cards: studySet.cards.map(card => card.id === cardId ? { ...card, ...patch } : card),
+  })
+  if (new TextEncoder().encode(JSON.stringify(candidate)).length > imageLibraryBudget) {
+    throw new Error('Your library is close to its 1.5 MB sync limit. Try a smaller crop or remove an image before adding this one.')
+  }
+}
+
+function sectionPatch(card: Card, section: CardSection, value?: string): Partial<Card> {
+  const sectionValues = { ...card.sectionValues }
+  if (value) sectionValues[section.id] = value
+  else delete sectionValues[section.id]
+  return { sectionValues }
 }
 
 const emptyState: AppState = {
@@ -113,13 +133,7 @@ export const useStore = create<AppState & Actions>()(
         if (image === card[field]) return
         if (image !== undefined) {
           if (!validCardImage(image)) throw new Error('This picture could not be saved.')
-          const candidate = snapshot(state)
-          candidate.sets = state.sets.map(studySet => studySet.id !== setId ? studySet : {
-            ...studySet, cards:studySet.cards.map(card => card.id === cardId ? {...card, [field]:image} : card),
-          })
-          if (new TextEncoder().encode(JSON.stringify(candidate)).length > imageLibraryBudget) {
-            throw new Error('Your library is close to its 1.5 MB sync limit. Try a smaller crop or remove an image before adding this one.')
-          }
+          checkImageBudget(state, setId, cardId, { [field]:image })
         }
         try { state.updateCard(setId, cardId, { [field]:image }) }
         catch {
@@ -129,6 +143,45 @@ export const useStore = create<AppState & Actions>()(
           throw new Error('Browser storage could not save the image change. Your card text is still in the editor.')
         }
       },
+
+      setSectionValue: (setId, cardId, sectionId, value) => {
+        const state = get()
+        const studySet = state.sets.find(studySet => studySet.id === setId)
+        const section = studySet?.sections?.find(item => item.id === sectionId)
+        const card = studySet?.cards.find(item => item.id === cardId)
+        if (!section || !card) throw new Error('This card or section was removed before it could be saved.')
+        const patch = sectionPatch(card, section, value)
+        if (section.type === 'image' && value) {
+          if (!validCardImage(value)) throw new Error('This picture could not be saved.')
+          checkImageBudget(state, setId, cardId, patch)
+        }
+        try { state.updateCard(setId, cardId, patch) }
+        catch (error) {
+          if (section.type !== 'image') throw error
+          try { get().updateCard(setId, cardId, { sectionValues:card.sectionValues }) }
+          catch { /* The previous image is restored in memory. */ }
+          throw new Error('Browser storage could not save the image change. Your other card fields are still in the editor.')
+        }
+      },
+
+      removeSection: (setId, sectionId) =>
+        set(state => ({
+          sets: state.sets.map(studySet => {
+            if (studySet.id !== setId || !studySet.sections?.some(section => section.id === sectionId)) return studySet
+            return {
+              ...studySet, updatedAt: Date.now(),
+              sections: studySet.sections.filter(section => section.id !== sectionId),
+              cards: studySet.cards.map(card => {
+                if (card.sectionValues?.[sectionId] === undefined && card.sectionProgress?.[sectionId] === undefined) return card
+                const sectionValues = { ...card.sectionValues }
+                const sectionProgress = { ...card.sectionProgress }
+                delete sectionValues[sectionId]
+                delete sectionProgress[sectionId]
+                return { ...card, sectionValues, sectionProgress }
+              }),
+            }
+          }),
+        })),
 
       removeCard: (setId, cardId) =>
         set(st => ({
@@ -171,15 +224,28 @@ export const useStore = create<AppState & Actions>()(
         })),
 
       /* ---------- studying ---------- */
-      review: (setId, cardId, grade, anki) =>
-        set(st => ({
-          lastStudied: { ...st.lastStudied, [setId]: Date.now() },
-          sets: st.sets.map(s =>
-            s.id !== setId ? s : {
-              ...s,
-              cards: s.cards.map(c => (c.id === cardId ? { ...c, ...schedule(c, grade, Date.now(), anki) } : c)),
+      review: (setId, cardId, grade, anki, sectionId) =>
+        set(state => {
+          const studySet = state.sets.find(item => item.id === setId)
+          const card = studySet?.cards.find(item => item.id === cardId)
+          if (!studySet || !card) return state
+          const now = Date.now()
+          let patch: Partial<Card>
+          if (sectionId) {
+            const section = studySet.sections?.find(item => item.id === sectionId)
+            if (!section || !hasSectionContent(card, section)) return state
+            const previous = sectionProgress(card, section)
+            patch = { sectionProgress: { ...card.sectionProgress, [sectionId]: { ...previous, ...schedule(previous, grade, now, anki) } } }
+          } else {
+            patch = schedule(card, grade, now, anki)
+          }
+          return {
+            lastStudied: { ...state.lastStudied, [setId]: now },
+            sets: state.sets.map(item => item.id !== setId ? item : {
+              ...item, cards: item.cards.map(item => item.id === cardId ? { ...item, ...patch } : item),
             }),
-        })),
+          }
+        }),
 
       logStudy: (ms, reviews, correct) =>
         set(st => {

@@ -5,8 +5,8 @@ import { AutoText } from './ui'
 import { imageInputAccept, prepareCardImage, validCardImage } from '../lib/cardImages'
 
 export default function CardSideEditor({ label, number, text, image, onText, onImage, onTemplate }: {
-  label: string; number: number; text: string; image?: string
-  onText: (text: string) => void; onImage: (image?: string) => void; onTemplate?: () => void
+  label: string; number: number; text?: string; image?: string
+  onText?: (text: string) => void; onImage: (image?: string) => void; onTemplate?: () => void
 }) {
   const picker = useRef<HTMLInputElement>(null)
   const preparing = useRef(false)
@@ -33,8 +33,10 @@ export default function CardSideEditor({ label, number, text, image, onText, onI
   }
 
   return <div className="card-side-editor" onPaste={paste}>
-    <AutoText className="cell-input" placeholder={label} aria-label={`Card ${number} ${label.toLowerCase()}`}
-      value={text} onChange={event => onText(event.target.value)}/>
+    {onText
+      ? <AutoText className="cell-input" placeholder={label} aria-label={`Card ${number} ${label.toLowerCase()}`}
+          value={text ?? ''} onChange={event => onText(event.target.value)}/>
+      : <div className="fw6 fs13">{label}</div>}
     <CardPicture image={image} label={`${label} image`} className="editor-picture"/>
     <input ref={picker} type="file" accept={imageInputAccept} hidden aria-label={`Choose ${label.toLowerCase()} image`}
       onChange={event => {
@@ -45,7 +47,7 @@ export default function CardSideEditor({ label, number, text, image, onText, onI
     <div className="row g4 wrap-flex">
       <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => picker.current?.click()}
         aria-label={`${hasImage ? 'Replace' : 'Add'} ${label.toLowerCase()} image on card ${number}`}
-        title="You can also paste a screenshot into this side’s text field">
+        title={onText ? 'Paste a screenshot into the text field or on this button' : 'Focus this button and paste a screenshot, or choose a file'}>
         <IImage size={14}/> {busy ? 'Preparing image…' : hasImage ? 'Replace' : 'Add image'}
       </button>
       {hasImage && <button type="button" className="btn btn-sm btn-ghost" disabled={busy}

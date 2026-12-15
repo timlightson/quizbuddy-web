@@ -1,3 +1,4 @@
+import { CardSectionFields, CardSectionsEditor } from '../components/CardSectionsEditor'
 import CardSideEditor from '../components/CardSideEditor'
 import { anatomyDefinition, hasCardSide } from '../lib/cardImages'
 import { useEffect, useMemo, useState } from 'react'
@@ -203,6 +204,8 @@ export default function SetEditor({ id }: { id: string }) {
         </div>
       </div>
 
+      <CardSectionsEditor set={set}/>
+
       {hasAi(settings) && blanks.length > 0 && (
         <div className="card card-pad mb16 row-between wrap-flex" style={{ borderColor: 'var(--accent-line)' }}>
           <div>
@@ -249,6 +252,7 @@ export default function SetEditor({ id }: { id: string }) {
                 <ITrash size={14} />
               </button>
             </div>
+            <CardSectionFields set={set} card={c} number={i + 1}/>
           </div>
         ))}
       </div>

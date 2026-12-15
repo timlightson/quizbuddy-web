@@ -1410,3 +1410,14 @@
 .match-item .card-picture img { max-height: 74px; }
 .meteor-picture { margin: 2px auto 0; }
 .meteor-picture img { max-height: 45px; }
+.section-editor-row > .hint { min-width: 60px; }
+.section-editor-row > .input { width: auto; min-width: 130px; flex-basis: 170px; }
+.card-section-fields { grid-column: 1 / -1; padding-top: 8px; border-top: 1px solid var(--line); }
+.card-section-fields summary { cursor: pointer; font-weight: 600; font-size: 14px; width: fit-content; }
+.card-section-field { min-width: 0; padding: 10px; background: var(--surface-2); border-radius: var(--r); }
+.study-section-options { margin: 0 auto 16px; }
+.study-section-picker { padding: 10px 12px; }
+.flashcard-sections { width: 100%; display: grid; gap: 10px; text-align: left; margin: 16px 0 0; }
+.flashcard-sections > div { border-top: 1px solid var(--line); padding-top: 8px; }
+.flashcard-sections dt { font-weight: 650; }
+.flashcard-sections dd { margin: 4px 0 0; }

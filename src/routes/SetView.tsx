@@ -1,3 +1,4 @@
+import { hasFullCardBack } from '../lib/cardSections'
 import CardPicture from '../components/CardPicture'
 import { hasCardSide } from '../lib/cardImages'
 import { PRACTICE_MODES } from '../components/practiceModes'
@@ -53,7 +54,7 @@ export default function SetView({ id }: { id: string }) {
 
   const due = dueCount(set.cards)
   const leeches = set.cards.filter(isLeech)
-  const empty = set.cards.filter(c => !hasCardSide(c, 'term') || !hasCardSide(c, 'def')).length
+  const empty = set.cards.filter(c => !hasCardSide(c, 'term') || !hasFullCardBack(c, set.sections)).length
   const textReady = set.cards.filter(c => c.term.trim() && c.def.trim()).length
 
   const shown = set.cards.filter(c => {

@@ -1,4 +1,4 @@
-import type { Card, Settings } from './types'
+import type { Card, CardProgress, Settings } from './types'
 import { shuffle } from './utils'
 
 export const DAY = 86_400_000
@@ -8,7 +8,7 @@ export type Grade = 'again' | 'hard' | 'good' | 'easy'
 const QUALITY: Record<Grade, number> = { again: 1, hard: 3, good: 4, easy: 5 }
 const MINUTE = 60_000
 
-export function recoveryOf(card: Card): number {
+export function recoveryOf(card: CardProgress): number {
   if (card.recovery !== undefined) return card.recovery
   if (card.lastResult === 'wrong') return 2
   return card.lapses > 0 && card.reps === 1 ? 1 : 0
@@ -18,7 +18,7 @@ export function recoveryOf(card: Card): number {
  * SM-2 with a short relearning step. Returns the mutated fields only, so
  * callers can merge into their own card object.
  */
-export function schedule(card: Card, grade: Grade, now = Date.now(), anki = false): Partial<Card> {
+export function schedule(card: CardProgress, grade: Grade, now = Date.now(), anki = false): Partial<CardProgress> {
   const q = QUALITY[grade]
   const passed = q >= 3
 
@@ -31,7 +31,7 @@ export function schedule(card: Card, grade: Grade, now = Date.now(), anki = fals
     lapses += 1
     reps = 0
     // Short learning steps for misses, even when the card was mature.
-    const next: Partial<Card> = {
+    const next: Partial<CardProgress> = {
       ease,
       interval: 0,
       reps,
@@ -41,7 +41,7 @@ export function schedule(card: Card, grade: Grade, now = Date.now(), anki = fals
       seen: card.seen + 1,
       recovery: 2,
     }
-    return { ...next, mastery: masteryOf({ ...card, ...next } as Card) }
+    return { ...next, mastery: masteryOf({ ...card, ...next }) }
   }
 
   const previousInterval = interval
@@ -72,7 +72,7 @@ export function schedule(card: Card, grade: Grade, now = Date.now(), anki = fals
   interval = Math.min(interval, 365)
   reps = interval > 0 ? reps + 1 : 0
 
-  const next: Partial<Card> = {
+  const next: Partial<CardProgress> = {
     ease,
     interval,
     reps,
@@ -83,11 +83,11 @@ export function schedule(card: Card, grade: Grade, now = Date.now(), anki = fals
     correct: card.correct + 1,
     recovery,
   }
-  return { ...next, mastery: masteryOf({ ...card, ...next } as Card) }
+  return { ...next, mastery: masteryOf({ ...card, ...next }) }
 }
 
 /** 0 = new, 1 = learning, 2 = familiar, 3 = strong, 4 = mastered. */
-export function masteryOf(c: Card): number {
+export function masteryOf(c: CardProgress): number {
   if (c.due === null || c.seen === 0) return 0
   if (c.interval >= 60 && c.reps >= 5) return 4
   if (c.interval >= 21 && c.reps >= 4) return 3
@@ -108,7 +108,7 @@ export function isLeech(c: Card): boolean {
 }
 
 /** Relative overdueness follows the legacy Anki SM-2 display order. */
-export function studyOrder(cards: readonly Card[], now = Date.now()): Card[] {
+export function studyOrder<T extends Card>(cards: readonly T[], now = Date.now()): T[] {
   const group = (card: Card) => {
     if (recoveryOf(card)) return 0
     if (card.due === null) return 2
@@ -119,7 +119,7 @@ export function studyOrder(cards: readonly Card[], now = Date.now()): Card[] {
     group(a) - group(b) || recoveryOf(b) - recoveryOf(a) || overdue(b) - overdue(a))
 }
 
-export function buildQueue(cards: Card[], settings: Settings, now = Date.now(), anki = false): Card[] {
+export function buildQueue<T extends Card>(cards: T[], settings: Settings, now = Date.now(), anki = false): T[] {
   const reviews = cards.filter(c => c.due !== null && (c.due <= now || (!anki && recoveryOf(c) > 0)))
   const fresh = cards.filter(c => c.due === null).slice(0, Math.max(0, settings.newPerSession))
   return studyOrder([...reviews, ...fresh], now)

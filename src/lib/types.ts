@@ -2,15 +2,13 @@ import type { ProviderId } from './providers'
 
 export type ID = string
 
-/** A single flashcard. `term` is the prompt side, `def` the answer side. */
-export interface Card {
+export interface CardSection {
   id: ID
-  term: string
-  def: string
-  termImage?: string
-  defImage?: string
-  hint?: string
-  starred: boolean
+  name: string
+  type: 'text' | 'image'
+}
+
+export interface CardProgress {
   /** SM-2 state */
   ease: number          // easiness factor, >= 1.3
   interval: number      // days until next review
@@ -24,6 +22,19 @@ export interface Card {
   recovery?: number     // solid recalls still needed after a miss
 }
 
+/** A single flashcard. Sections are optional additions to its definition side. */
+export interface Card extends CardProgress {
+  id: ID
+  term: string
+  def: string
+  termImage?: string
+  defImage?: string
+  hint?: string
+  starred: boolean
+  sectionValues?: Record<ID, string>
+  sectionProgress?: Record<ID, CardProgress>
+}
+
 export interface StudySet {
   id: ID
   title: string
@@ -31,6 +42,7 @@ export interface StudySet {
   subject: string
   folderId: ID | null
   cards: Card[]
+  sections?: CardSection[]
   createdAt: number
   updatedAt: number
   /** Language codes for text-to-speech, per side. */

@@ -1,4 +1,3 @@
-import { hasCardSide } from '../lib/cardImages'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Card } from '../lib/types'
 import { shuffle } from '../lib/utils'
@@ -36,11 +35,11 @@ export function StudyHead({
 }
 
 /** Keep the active question and its feedback stable when shuffling the rest. */
-export function useStudyQueue(initial: Card[]) {
-  const [edited, setEdited] = useState<{ initial: Card[]; cards: Card[] }>()
+export function useStudyQueue<T extends Card>(initial: T[]) {
+  const [edited, setEdited] = useState<{ initial: T[]; cards: T[] }>()
   const cards = edited?.initial === initial ? edited.cards : initial
 
-  const edit = (change: (queue: Card[]) => Card[]) =>
+  const edit = (change: (queue: T[]) => T[]) =>
     setEdited(state => ({ initial, cards: change(state?.initial === initial ? state.cards : initial) }))
 
   const shuffleFrom = (index: number) =>
@@ -113,10 +112,12 @@ export function Summary({
  * positional queues, and (in the games) resetting the score. Snapshotting once
  * per round keeps a session stable; bump `nonce` to deal a fresh one.
  */
-export function useCardPool(cards: Card[] | undefined, nonce: number, includePictureOnly = false): Card[] {
-  const snap = useRef<Card[]>([])
+export function useCardPool<T extends Card>(cards: T[] | undefined, nonce: number,
+  include: (card: T) => boolean = card => Boolean(card.term.trim() && card.def.trim()),
+): T[] {
+  const snap = useRef<T[]>([])
   const key = useRef(-1)
-  const usable = (cards ?? []).filter(c => includePictureOnly ? hasCardSide(c, 'term') && hasCardSide(c, 'def') : c.term.trim() && c.def.trim())
+  const usable = (cards ?? []).filter(include)
 
   // Re-snapshot on a new round, or once the store finishes rehydrating.
   if (key.current !== nonce || (snap.current.length === 0 && usable.length > 0)) {
