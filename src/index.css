@@ -1381,3 +1381,32 @@
 .practice-technique[data-selected="true"] { background: var(--accent-soft); border-color: var(--accent-line); }
 .mixed-decks { max-height: 24rem; overflow: auto; }
 .mixed-setup { gap: 24px; }
+
+.card-side-editor { min-width: 0; }
+.card-image-error { color: var(--red); }
+.card-side-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.card-picture {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 10px 0 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  cursor: zoom-in;
+  overflow: hidden;
+}
+.card-picture img { display: block; max-width: 100%; max-height: 240px; width: auto; object-fit: contain; }
+.card-picture-full { display: block; max-width: 100%; max-height: 68vh; object-fit: contain; margin: 0 auto; }
+.editor-picture img, .set-picture img { max-height: 100px; }
+.card-picture:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.flip-card { display: grid; }
+.flip-face { grid-area: 1 / 1; position: relative; min-width: 0; padding: 52px clamp(18px,5vw,52px); }
+.flip-text { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+.flip-instruction { position: absolute; bottom: 16px; }
+.flip-picture { margin-inline: auto; }
+.match-item .match-tile { width: 100%; white-space: pre-wrap; }
+.match-item .card-picture img { max-height: 74px; }
+.meteor-picture { margin: 2px auto 0; }
+.meteor-picture img { max-height: 45px; }

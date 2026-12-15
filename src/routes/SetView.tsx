@@ -1,3 +1,5 @@
+import CardPicture from '../components/CardPicture'
+import { hasCardSide } from '../lib/cardImages'
 import { PRACTICE_MODES } from '../components/practiceModes'
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
@@ -51,8 +53,8 @@ export default function SetView({ id }: { id: string }) {
 
   const due = dueCount(set.cards)
   const leeches = set.cards.filter(isLeech)
-  const empty = set.cards.filter(c => !c.term.trim() || !c.def.trim()).length
-  const ready = set.cards.length - empty
+  const empty = set.cards.filter(c => !hasCardSide(c, 'term') || !hasCardSide(c, 'def')).length
+  const textReady = set.cards.filter(c => c.term.trim() && c.def.trim()).length
 
   const shown = set.cards.filter(c => {
     if (filter === 'starred') return c.starred
@@ -63,6 +65,7 @@ export default function SetView({ id }: { id: string }) {
 
   const start = (mode: string) => {
     const minimum = ({ cards:1, anki:1, learn:1, write:1, match:3, rush:4, test:2, meteor:2, swap:2 } as Record<string, number>)[mode] ?? 1
+    const ready = mode === 'cards' || mode === 'anki' ? set.cards.length - empty : textReady
     if (ready < minimum) { toast(`Add at least ${plural(minimum, 'complete card')} first`); return }
     navigate(`/study/${mode}/${set.id}`)
   }
@@ -202,7 +205,9 @@ export default function SetView({ id }: { id: string }) {
                     <ISpeaker size={13} />
                   </button>
                 </div>
-                <div className="muted fs14">{c.def || <em className="dim">no definition</em>}</div>
+                <CardPicture image={c.termImage} label="Term image" className="set-picture"/>
+                <div className="muted fs14 card-side-text">{c.def || (!c.defImage && <em className="dim">no definition</em>)}</div>
+                <CardPicture image={c.defImage} label="Definition image" className="set-picture"/>
                 {c.hint && <div className="hint mt4">Hint: {c.hint}</div>}
               </div>
               <div className="row g8" style={{ alignItems: 'center' }}>

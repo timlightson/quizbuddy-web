@@ -1,3 +1,4 @@
+import CardPicture from '../components/CardPicture'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import { buildQueue, DAY, schedule, studyOrder, type Grade } from '../lib/srs'
@@ -30,7 +31,7 @@ export default function Flashcards({ id, anki = false }: { id: string; anki?: bo
   const [flipFirst, setFlipFirst] = useState(settings.askWith === 'def')
   const retried = useRef(new Set<string>())
 
-  const pool = useCardPool(set?.cards, nonce)
+  const pool = useCardPool(set?.cards, nonce, true)
 
   const initial = useMemo(() => {
     if (scope === 'starred') return studyOrder(pool.filter(c => c.starred))
@@ -43,15 +44,19 @@ export default function Flashcards({ id, anki = false }: { id: string; anki?: bo
   const card = queue[i]
   const liveCard = set?.cards.find(c => c.id === card?.id)
 
-  useEffect(() => { setFlipped(false) }, [i, card?.id])
+  const go = (delta: number) => {
+    setFlipped(false)
+    setI(value => Math.min(queue.length, Math.max(0, value + delta)))
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('[role="dialog"]')) return
       if (e.repeat || (e.target instanceof HTMLElement && e.target.matches('input, textarea, select'))) return
       if (e.key === ' ' && e.target instanceof HTMLButtonElement) return
       if (e.key === ' ') { e.preventDefault(); setFlipped(f => !f); return }
-      if (e.key === 'ArrowLeft') { setI(v => Math.max(0, v - 1)); return }
-      if (e.key === 'ArrowRight') { setI(v => Math.min(queue.length, v + 1)); return }
+      if (e.key === 'ArrowLeft') { go(-1); return }
+      if (e.key === 'ArrowRight') { go(1); return }
       if (!flipped || !card || !set) return
       const g = GRADES.find(x => x.key === e.key)
       if (g) { e.preventDefault(); grade(g.g) }
@@ -76,7 +81,7 @@ export default function Flashcards({ id, anki = false }: { id: string; anki?: bo
       edit(cards => [...cards.slice(0, i + 3), liveCard, ...cards.slice(i + 3)])
     }
     setGraded(n => n + 1)
-    setI(v => v + 1)
+    go(1)
   }
 
   const restart = (nextScope = scope) => {
@@ -130,6 +135,8 @@ export default function Flashcards({ id, anki = false }: { id: string; anki?: bo
 
   const front = flipFirst ? card.def : card.term
   const back = flipFirst ? card.term : card.def
+  const frontImage = flipFirst ? card.defImage : card.termImage
+  const backImage = flipFirst ? card.termImage : card.defImage
   const frontLang = flipFirst ? set.defLang : set.termLang
   const backLang = flipFirst ? set.termLang : set.defLang
 
@@ -151,17 +158,17 @@ export default function Flashcards({ id, anki = false }: { id: string; anki?: bo
               {anki ? 'Practice ahead' : 'All cards'}
             </Chip>
             <Chip on={scope === 'starred'} onClick={() => { if (scope !== 'starred') restart('starred') }}>Starred</Chip>
-            <Chip on={flipFirst} onClick={() => setFlipFirst(v => !v)}>
+            <Chip on={flipFirst} onClick={() => {setFlipFirst(v => !v);setFlipped(false)}}>
               {flipFirst ? 'Definition first' : 'Term first'}
             </Chip>
           </div>
 
           <div className="flip-scene">
             <div className="flip-card" data-flipped={flipped} onClick={() => setFlipped(f => !f)}>
-              <div className="flip-face">
+              <div className="flip-face" aria-hidden={flipped}>
                 <span className="eyebrow flip-corner">{flipFirst ? 'Definition' : 'Term'}</span>
-                <div className="flip-tools" onClick={e => e.stopPropagation()}>
-                  {settings.ttsEnabled && (
+                {!flipped && <div className="flip-tools" onClick={e => e.stopPropagation()}>
+                  {settings.ttsEnabled && front.trim() && (
                     <button className="btn btn-ghost btn-icon btn-sm" aria-label="Speak"
                             onClick={() => speak(front, frontLang, settings.ttsRate)}>
                       <ISpeaker size={15} />
@@ -172,25 +179,29 @@ export default function Flashcards({ id, anki = false }: { id: string; anki?: bo
                           onClick={() => toggleStar(set.id, card.id)}>
                     <IStar size={15} filled={liveCard?.starred} />
                   </button>
-                </div>
-                <div className={front.length > 90 ? 'flip-text flip-text-sm' : 'flip-text'}>{front}</div>
-                <div className="hint" style={{ position: 'absolute', bottom: 20 }}>
-                  Click or press space to flip
-                </div>
+                </div>}
+                {!flipped && <>
+                  {front && <div className={front.length > 90 ? 'flip-text flip-text-sm' : 'flip-text'}>{front}</div>}
+                  <CardPicture image={frontImage} label={flipFirst ? 'Definition image' : 'Term image'} className="flip-picture"/>
+                </>}
+                <div className="hint flip-instruction">Click or press space to flip</div>
               </div>
 
-              <div className="flip-face flip-back">
+              <div className="flip-face flip-back" aria-hidden={!flipped}>
                 <span className="eyebrow flip-corner">{flipFirst ? 'Term' : 'Definition'}</span>
-                <div className="flip-tools" onClick={e => e.stopPropagation()}>
-                  {settings.ttsEnabled && (
+                {flipped && <div className="flip-tools" onClick={e => e.stopPropagation()}>
+                  {settings.ttsEnabled && back.trim() && (
                     <button className="btn btn-ghost btn-icon btn-sm" aria-label="Speak"
                             onClick={() => speak(back, backLang, settings.ttsRate)}>
                       <ISpeaker size={15} />
                     </button>
                   )}
-                </div>
-                <div className={back.length > 90 ? 'flip-text flip-text-sm' : 'flip-text'}>{back}</div>
-                {card.hint && <div className="hint mt16">Hint: {card.hint}</div>}
+                </div>}
+                {flipped && <>
+                  {back && <div className={back.length > 90 ? 'flip-text flip-text-sm' : 'flip-text'}>{back}</div>}
+                  <CardPicture image={backImage} label={flipFirst ? 'Term image' : 'Definition image'} className="flip-picture"/>
+                  {card.hint && <div className="hint mt16">Hint: {card.hint}</div>}
+                </>}
               </div>
             </div>
           </div>
@@ -217,13 +228,13 @@ export default function Flashcards({ id, anki = false }: { id: string; anki?: bo
             </div>
           ) : (
             <div className="row g8 mt24" style={{ justifyContent: 'center' }}>
-              <button className="btn" disabled={i === 0} onClick={() => setI(v => v - 1)}>
+              <button className="btn" disabled={i === 0} onClick={() => go(-1)}>
                 <IArrowL size={15} /> Back
               </button>
               <button className="btn btn-primary btn-lg" onClick={() => setFlipped(true)}>
                 Show answer
               </button>
-              <button className="btn" onClick={() => setI(v => v + 1)}>
+              <button className="btn" onClick={() => go(1)}>
                 Skip <IArrowR size={15} />
               </button>
             </div>

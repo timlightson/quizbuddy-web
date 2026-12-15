@@ -1,3 +1,4 @@
+import CardPicture from '../components/CardPicture'
 import { useState } from 'react'
 import { Empty, navigate } from '../components/ui'
 import { StudyHead, useSessionLog } from '../components/study'
@@ -173,6 +174,12 @@ function QuestionCard({ mode, question, onFinish, format, reverse, pool }: {
     {actualSwap && <div className="h3 mb8">{card.term}</div>}
     <div className="practice-prompt mb16">{prompt}{mode === 'contrast' && <><span className="muted"> vs. </span>{peer!.card.term}</>}</div>
 
+    {!blank && <div className="row wrap-flex g8 mb12">
+      <CardPicture image={narrative || actualSwap ? card.termImage : reverse ? chosen.defImage : chosen.termImage}
+        label={narrative || actualSwap || !reverse ? 'Term image' : 'Definition image'}/>
+      {mode === 'contrast' && <CardPicture image={peer?.card.termImage} label="Second term image"/>}
+    </div>}
+
     {confidenceNeeded && <div>
       <div className="hint mb8">How sure are you you can answer?</div>
       <div className="row g8 wrap-flex">
@@ -220,6 +227,10 @@ function QuestionCard({ mode, question, onFinish, format, reverse, pool }: {
           : <p className="mt8"><strong>{chosen.term}</strong> · {chosen.def}</p>}
         {mode === 'contrast' && <p className="mt8"><strong>{peer!.card.term}</strong> · {peer!.card.def}</p>}
         {actualSwap && swapped && <p className="mt8"><strong>{card.term}</strong> · {card.def}</p>}
+        <CardPicture image={blank || narrative || actualSwap || !reverse ? chosen.defImage : chosen.termImage}
+          label={blank || narrative || actualSwap || !reverse ? 'Definition image' : 'Term image'}/>
+        {actualSwap && swapped && <CardPicture image={chosen.termImage} label="Correct term image"/>}
+        {mode === 'contrast' && <CardPicture image={peer?.card.defImage} label="Second definition image"/>}
       </div>
       <div className="row g8 wrap-flex mt12">
         {revealed ? <>

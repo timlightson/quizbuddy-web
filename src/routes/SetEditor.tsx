@@ -1,3 +1,5 @@
+import CardSideEditor from '../components/CardSideEditor'
+import { anatomyDefinition, hasCardSide } from '../lib/cardImages'
 import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { blankCard } from '../lib/factory'
@@ -9,7 +11,7 @@ import {
 import { LANGS } from '../lib/tts'
 import { defineTerms, hasAi, resolveConfig, AIError } from '../lib/ai'
 import { plural } from '../lib/utils'
-import { navigate, Modal, AutoText, toast, useConfirm, Spinner } from '../components/ui'
+import { navigate, Modal, toast, useConfirm, Spinner } from '../components/ui'
 import { IPlus, ITrash, IStar, ISpark, IUp, ICheck, IList } from '../components/Icons'
 
 /* ---------------- Paste import ---------------- */
@@ -114,6 +116,7 @@ export default function SetEditor({ id }: { id: string }) {
   const settings = useStore(s => s.settings)
   const updateSet = useStore(s => s.updateSet)
   const updateCard = useStore(s => s.updateCard)
+  const setCardImage = useStore(s => s.setCardImage)
   const removeCard = useStore(s => s.removeCard)
   const addCards = useStore(s => s.addCards)
   const toggleStar = useStore(s => s.toggleStar)
@@ -126,7 +129,7 @@ export default function SetEditor({ id }: { id: string }) {
 
   if (!set) { navigate('/'); return null }
 
-  const blanks = set.cards.filter(c => c.term.trim() && !c.def.trim())
+  const blanks = set.cards.filter(c => c.term.trim() && !hasCardSide(c, 'def'))
 
   const fillDefs = async () => {
     setDefining(true)
@@ -135,7 +138,11 @@ export default function SetEditor({ id }: { id: string }) {
       let n = 0
       for (const c of blanks) {
         const def = map.get(c.term.trim().toLowerCase())
-        if (def) { updateCard(set.id, c.id, { def }); n += 1 }
+        const latest = useStore.getState().sets.find(item => item.id === set.id)?.cards.find(card => card.id === c.id)
+        if (def && latest?.term === c.term && !hasCardSide(latest, 'def')) {
+          updateCard(set.id, c.id, { def })
+          n += 1
+        }
       }
       toast(n ? `Filled in ${plural(n, 'definition')}` : 'No matches came back')
     } catch (e) {
@@ -208,23 +215,25 @@ export default function SetEditor({ id }: { id: string }) {
         </div>
       )}
 
-      <div className="row-between mb12">
+      <div className="row-between mb12 wrap-flex g8">
         <div className="eyebrow">{plural(set.cards.length, 'card')}</div>
-        <span className="hint">Tab moves between fields</span>
+        <span className="hint">Paste a screenshot into the Term or Definition field to attach it.</span>
       </div>
 
       <div className="col g8">
         {set.cards.map((c, i) => (
           <div key={c.id} className="crow">
             <div className="crow-n">{i + 1}</div>
-            <AutoText
-              className="cell-input" placeholder="Term" value={c.term}
-              onChange={e => updateCard(set.id, c.id, { term: e.target.value })}
-            />
-            <AutoText
-              className="cell-input" placeholder="Definition" value={c.def}
-              onChange={e => updateCard(set.id, c.id, { def: e.target.value })}
-            />
+            <CardSideEditor label="Term" number={i + 1} text={c.term} image={c.termImage}
+              onText={term => updateCard(set.id, c.id, { term })}
+              onImage={image => setCardImage(set.id, c.id, 'term', image)}/>
+            <CardSideEditor label="Definition" number={i + 1} text={c.def} image={c.defImage}
+              onText={def => updateCard(set.id, c.id, { def })}
+              onImage={image => setCardImage(set.id, c.id, 'def', image)}
+              onTemplate={() => {
+                const def = anatomyDefinition(c.def)
+                if (def !== c.def) updateCard(set.id, c.id, { def })
+              }}/>
             <div className="row g4">
               <button className="btn btn-ghost btn-icon btn-sm" title="Star"
                       style={{ color: c.starred ? 'var(--amber)' : undefined }}

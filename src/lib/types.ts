@@ -7,6 +7,8 @@ export interface Card {
   id: ID
   term: string
   def: string
+  termImage?: string
+  defImage?: string
   hint?: string
   starred: boolean
   /** SM-2 state */

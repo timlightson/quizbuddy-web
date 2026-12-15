@@ -1,3 +1,4 @@
+import CardPicture from '../components/CardPicture'
 import { useState } from 'react'
 import { StudyHead, useSessionLog } from '../components/study'
 import { navigate } from '../components/ui'
@@ -44,12 +45,15 @@ export function BrainDump({set, items, onRestart}: {set: StudySet; items: StudyI
         <div className="practice-answer mb16"><strong>Your notes</strong><p className="practice-prompt mt8">{text || 'No notes this round.'}</p></div>
         <fieldset className="practice-fieldset mb16">
           <legend className="hint mb8">Check an idea if you recalled its meaning in your own words.</legend>
-          {batch.map(({card}) => <label key={card.id} className="practice-check">
-            <input type="checkbox" checked={known.includes(card.id)} onChange={e => {
-              setKnown(e.target.checked ? [...known,card.id] : known.filter(id => id !== card.id))
-            }}/>
-            <span><strong>{card.term}</strong><span className="hint practice-prompt">{card.def}</span></span>
-          </label>)}
+          {batch.map(({card}) => <div key={card.id} className="practice-check">
+            <label className="row g8">
+              <input type="checkbox" checked={known.includes(card.id)} onChange={e => {
+                setKnown(e.target.checked ? [...known,card.id] : known.filter(id => id !== card.id))
+              }}/>
+              <span><strong>{card.term}</strong><span className="hint practice-prompt">{card.def}</span></span>
+            </label>
+            <CardPicture image={card.defImage} label="Definition image" className="set-picture"/>
+          </div>)}
         </fieldset>
         <button className="btn btn-accent" onClick={finish}>Save self-review</button>
       </>}

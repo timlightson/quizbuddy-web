@@ -1,3 +1,4 @@
+import CardPicture from '../components/CardPicture'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Card } from '../lib/types'
@@ -165,7 +166,7 @@ export default function Learn({ id }: { id: string }) {
 
           <div className="card card-pad mb24" style={{ padding: '28px 26px' }}>
             <div className="row-between">
-              <div className="display" style={{ fontSize: 'clamp(22px, 3vw, 30px)' }}>
+              <div className="display card-side-text" style={{ fontSize: 'clamp(22px, 3vw, 30px)' }}>
                 {q.prompt}
               </div>
               {settings.ttsEnabled && (
@@ -175,6 +176,7 @@ export default function Learn({ id }: { id: string }) {
                 </button>
               )}
             </div>
+            <CardPicture image={reverse ? q.card.defImage : q.card.termImage} label={reverse ? 'Definition image' : 'Term image'}/>
             {q.card.hint && <div className="hint mt8">Hint: {q.card.hint}</div>}
           </div>
 
@@ -191,7 +193,7 @@ export default function Learn({ id }: { id: string }) {
                   <button key={opt} className="choice" data-state={state}
                           disabled={!!verdict} onClick={() => pick(opt)}>
                     <span className="choice-key">{n + 1}</span>
-                    <span>{opt}</span>
+                    <span className="card-side-text">{opt}</span>
                   </button>
                 )
               })}
@@ -237,10 +239,11 @@ export default function Learn({ id }: { id: string }) {
                   </span>
                 </div>
                 {verdict !== 'correct' && (
-                  <div className="fs14">
+                  <div className="fs14 card-side-text">
                     <span className="muted">Answer: </span>{q.answer}
                   </div>
                 )}
+                <CardPicture image={reverse ? q.card.termImage : q.card.defImage} label={reverse ? 'Term image' : 'Definition image'}/>
                 {verdict === 'wrong' && (
                   <div className="hint mt8">This card gets priority in future practice.</div>
                 )}

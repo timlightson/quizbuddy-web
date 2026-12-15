@@ -1,3 +1,4 @@
+import CardPicture from '../components/CardPicture'
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Card } from '../lib/types'
@@ -238,13 +239,13 @@ export default function TestMode({ id }: { id: string }) {
                       <div>
                         <div className="fw6 mb4">Matching set</div>
                         {q.cards.map(c => (
-                          <div key={c.id} className="muted">{c.term} → {c.def}</div>
+                          <div key={c.id} className="muted card-side-text">{c.term} → {c.def}</div>
                         ))}
                       </div>
                     ) : (
                       <div>
                         <div className="fw6">{q.card.term}</div>
-                        <div className="muted">{q.card.def}</div>
+                        <div className="muted card-side-text">{q.card.def}</div>
                       </div>
                     )}
                   </div>
@@ -272,9 +273,10 @@ export default function TestMode({ id }: { id: string }) {
                       : <IX size={17} style={{ color: 'var(--red)' }} />)}
                   </div>
 
+                  {q.type !== 'match' && <CardPicture image={q.card.termImage} label="Term image" className="mb12"/>}
                   {q.type === 'choice' && (
                     <>
-                      <div className="h2 mb16">{q.card.term}</div>
+                      <div className="h2 mb16 card-side-text">{q.card.term}</div>
                       <div className="col g8">
                         {q.options.map((opt, k) => {
                           let state: string | undefined
@@ -291,7 +293,7 @@ export default function TestMode({ id }: { id: string }) {
                                       : undefined}
                                     onClick={() => setAnswer(n, opt)}>
                               <span className="choice-key">{String.fromCharCode(65 + k)}</span>
-                              <span>{opt}</span>
+                              <span className="card-side-text">{opt}</span>
                             </button>
                           )
                         })}
@@ -301,8 +303,8 @@ export default function TestMode({ id }: { id: string }) {
 
                   {q.type === 'truefalse' && (
                     <>
-                      <div className="body-lg mb4"><b>{q.card.term}</b></div>
-                      <div className="body-lg mb16">means: <i>{q.shown}</i></div>
+                      <div className="body-lg mb4 card-side-text"><b>{q.card.term}</b></div>
+                      <div className="body-lg mb16 card-side-text">means: <i>{q.shown}</i></div>
                       <div className="row g8">
                         {['true', 'false'].map(v => {
                           let state: string | undefined
@@ -328,18 +330,20 @@ export default function TestMode({ id }: { id: string }) {
 
                   {q.type === 'written' && (
                     <>
-                      <div className="h2 mb16">{q.card.term}</div>
+                      <div className="h2 mb16 card-side-text">{q.card.term}</div>
                       <input className="input input-lg" disabled={graded}
                              placeholder="Your answer…"
                              value={(a as string) ?? ''}
                              onChange={e => setAnswer(n, e.target.value)} />
                       {graded && !ok && (
-                        <div className="hint mt8">
+                        <div className="hint mt8 card-side-text">
                           <span className="muted">Expected: </span>{q.card.def}
                         </div>
                       )}
                     </>
                   )}
+
+                  {graded && q.type !== 'match' && <CardPicture image={q.card.defImage} label="Definition image"/>}
 
                   {q.type === 'match' && (
                     <div className="col g8">
@@ -350,7 +354,10 @@ export default function TestMode({ id }: { id: string }) {
                         const cok = chosen === c.def
                         return (
                           <div key={c.id} className="row g12 wrap-flex">
-                            <span className="fw6" style={{ minWidth: 130 }}>{c.term}</span>
+                            <div>
+                              <span className="fw6 card-side-text" style={{ minWidth: 130 }}>{c.term}</span>
+                              <CardPicture image={c.termImage} label="Term image" className="set-picture"/>
+                            </div>
                             <select
                               className="select grow" value={chosen} disabled={graded}
                               style={graded ? {
@@ -362,6 +369,7 @@ export default function TestMode({ id }: { id: string }) {
                               <option value="">— choose —</option>
                               {q.defs.map(d => <option key={d} value={d}>{d}</option>)}
                             </select>
+                            {graded && <CardPicture image={c.defImage} label="Definition image" className="set-picture"/>}
                           </div>
                         )
                       })}

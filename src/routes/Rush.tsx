@@ -1,3 +1,5 @@
+import { validCardImage } from '../lib/cardImages'
+import CardPicture from '../components/CardPicture'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Card } from '../lib/types'
@@ -29,6 +31,9 @@ export default function Rush({ id }: { id: string }) {
   const [q, setQ] = useState<Q | null>(null)
   const hasQuestion = q !== null
   const [picked, setPicked] = useState<string | null>(null)
+  const [viewingPicture, setViewingPicture] = useState(false)
+  const answerImage = reverse ? q?.card.termImage : q?.card.defImage
+  const reviewingPicture = picked !== null && validCardImage(answerImage)
   const [score, setScore] = useState(0)
   const [streak, setStreak] = useState(0)
   const [bestStreak, setBestStreak] = useState(0)
@@ -75,19 +80,19 @@ export default function Rush({ id }: { id: string }) {
   // Round clock. Updaters stay pure — React re-invokes them, so a setState
   // or store write in here would fire more than once per tick.
   useEffect(() => {
-    if (over || !hasQuestion) return
+    if (over || !hasQuestion || viewingPicture || reviewingPicture) return
     const t = setInterval(() => setLeft(v => Math.max(0, v - 100)), 100)
     return () => clearInterval(t)
-  }, [over, hasQuestion])
+  }, [over, hasQuestion, viewingPicture, reviewingPicture])
 
   useEffect(() => { if (left <= 0) setOver(true) }, [left])
 
   // Per-question clock.
   useEffect(() => {
-    if (over || !q || picked !== null) return
+    if (over || !q || picked !== null || viewingPicture) return
     const t = setInterval(() => setQLeft(v => Math.max(0, v - 100)), 100)
     return () => clearInterval(t)
-  }, [over, q, picked])
+  }, [over, q, picked, viewingPicture])
 
   // Running out of time counts as a miss.
   useEffect(() => {
@@ -95,10 +100,10 @@ export default function Rush({ id }: { id: string }) {
   }, [qLeft, q, picked, over]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (over || picked === null) return
+    if (over || picked === null || reviewingPicture || viewingPicture) return
     const timer = setTimeout(nextQ, picked === q?.answer ? 380 : 900)
     return () => clearTimeout(timer)
-  }, [over, picked, q]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [over, picked, q, reviewingPicture, viewingPicture]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (over && asked > 0) {
@@ -218,9 +223,10 @@ export default function Rush({ id }: { id: string }) {
             <>
               <div className="eyebrow mb8">{reverse ? 'Pick the term' : 'Pick the definition'}</div>
               <div className="card card-pad mb24 ta-c" style={{ padding: '32px 26px' }}>
-                <div className="display" style={{ fontSize: 'clamp(24px, 3.4vw, 34px)' }}>
+                <div className="display card-side-text" style={{ fontSize: 'clamp(24px, 3.4vw, 34px)' }}>
                   {q.prompt}
                 </div>
+                <CardPicture onEnlarge={setViewingPicture} image={reverse ? q.card.defImage : q.card.termImage} label={reverse ? 'Definition image' : 'Term image'}/>
               </div>
 
               <div className="col g8">
@@ -235,11 +241,15 @@ export default function Rush({ id }: { id: string }) {
                     <button key={opt} className="choice" data-state={state}
                             disabled={picked !== null} onClick={() => answer(opt)}>
                       <span className="choice-key">{n + 1}</span>
-                      <span>{opt}</span>
+                      <span className="card-side-text">{opt}</span>
                     </button>
                   )
                 })}
               </div>
+              {reviewingPicture && <>
+                <CardPicture image={answerImage} label={reverse ? 'Term image' : 'Definition image'}/>
+                <button className="btn btn-primary mt12" onClick={nextQ}>Next question</button>
+              </>}
             </>
           )}
 

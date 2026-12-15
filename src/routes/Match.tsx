@@ -1,3 +1,4 @@
+import CardPicture from '../components/CardPicture'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import { shuffle, fmtClock, plural } from '../lib/utils'
@@ -7,7 +8,7 @@ import { navigate, Empty } from '../components/ui'
 import { StudyHead, Summary, useCardPool, useSessionLog } from '../components/study'
 import { IGame } from '../components/Icons'
 
-interface Tile { key: string; cardId: string; text: string; side: 'term' | 'def' }
+interface Tile { key: string; cardId: string; text: string; image?: string; side: 'term' | 'def' }
 type State = 'idle' | 'sel' | 'hit' | 'miss' | 'gone'
 
 const SIZE = 6 // pairs per board
@@ -60,8 +61,8 @@ export default function Match({ id }: { id: string }) {
     // Keep the weaker cards on the board and vary the rest across rounds.
     const picks = studyOrder(shuffle(pool)).slice(0, SIZE)
     const built: Tile[] = shuffle([
-      ...picks.map(c => ({ key: `t-${c.id}`, cardId: c.id, text: c.term, side: 'term' as const })),
-      ...picks.map(c => ({ key: `d-${c.id}`, cardId: c.id, text: c.def, side: 'def' as const })),
+      ...picks.map(c => ({ key: `t-${c.id}`, cardId: c.id, text: c.term, image:c.termImage, side: 'term' as const })),
+      ...picks.map(c => ({ key: `d-${c.id}`, cardId: c.id, text: c.def, image:c.defImage, side: 'def' as const })),
     ])
     setTiles(built)
     setStates({})
@@ -190,11 +191,14 @@ export default function Match({ id }: { id: string }) {
           </div>
           <div className="match-grid">
             {tiles.map(t => (
-              <button key={t.key} className="match-tile"
-                      data-state={states[t.key] ?? 'idle'}
-                      onClick={() => tap(t)}>
-                {t.text}
-              </button>
+              <div key={t.key} className="match-item" data-state={states[t.key] ?? 'idle'}>
+                <button className="match-tile card-side-text"
+                        data-state={states[t.key] ?? 'idle'}
+                        onClick={() => tap(t)}>
+                  {t.text}
+                </button>
+                {states[t.key] !== 'gone' && <CardPicture image={t.image} label={t.side === 'term' ? 'Term image' : 'Definition image'} className="set-picture"/>}
+              </div>
             ))}
           </div>
         </div>

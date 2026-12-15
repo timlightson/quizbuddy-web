@@ -78,7 +78,8 @@ function apply(library: Library) {
 function remember(saved: Snapshot) {
   if (!session) return
   Object.assign(session, saved)
-  sessionStorage.setItem(sessionKey, JSON.stringify(session))
+  try { sessionStorage.setItem(sessionKey, JSON.stringify(session)) }
+  catch { /* The shared cache or the account service can hydrate the library on reload. */ }
 }
 
 function publishSnapshot(saved: Snapshot & {username: string}) {
@@ -93,10 +94,12 @@ function publishSnapshot(saved: Snapshot & {username: string}) {
 function queue(library: Library, base = pending?.base ?? session?.library) {
   if (!session) return
   pending = {revision:session.revision, library, base}
+  let savedLocally = true
   try { localStorage.setItem(draftKey, JSON.stringify(pending)) }
-  catch { status('error','Device storage is full. Keep this tab open while saving.'); }
+  catch { savedLocally = false }
   if (conflict || useSync.getState().phase === 'expired') return
-  status('pending','Waiting to save…')
+  if (savedLocally) status('pending','Waiting to save…')
+  else status('error','Device storage is full. Keep this tab open while saving.')
   clearTimeout(timer)
   timer = setTimeout(() => void sync(), 600)
 }
@@ -152,7 +155,7 @@ export async function sync() {
     else status('error',e instanceof ApiError ? e.message : 'Sync paused. Your library is on this device. Retrying when connected.')
   } finally {
     busy = false
-    if (pending && pending !== sending && !conflict && useSync.getState().phase === 'pending') {
+    if (pending && pending !== sending && !conflict && ['pending', 'error'].includes(useSync.getState().phase)) {
       clearTimeout(timer); timer = setTimeout(() => void sync(), 100)
     }
   }

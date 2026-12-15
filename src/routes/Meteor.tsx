@@ -1,3 +1,4 @@
+import CardPicture from '../components/CardPicture'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Card } from '../lib/types'
@@ -32,6 +33,7 @@ export default function Meteor({ id }: { id: string }) {
   const [level, setLevel] = useState(1)
   const [hits, setHits] = useState(0)
   const [over, setOver] = useState(false)
+  const [viewingPicture, setViewingPicture] = useState(false)
   const nextId = useRef(0)
   const [deck] = useState(createStudyDraw)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -54,17 +56,17 @@ export default function Meteor({ id }: { id: string }) {
   // Fall. The updater is kept pure — React re-invokes updaters, so spawning
   // or scoring in here would double-count.
   useEffect(() => {
-    if (over || pool.length < 2) return
+    if (over || pool.length < 2 || viewingPicture) return
     const speedUp = 1 + (level - 1) * 0.22
     const t = setInterval(() => {
       setRocks(prev => prev.map(r => ({ ...r, y: r.y + r.speed * speedUp })))
     }, TICK)
     return () => clearInterval(t)
-  }, [over, level, pool])
+  }, [over, level, pool, viewingPicture])
 
   // Spawn, keeping a couple of rocks in the air and more as levels climb.
   useEffect(() => {
-    if (over || pool.length < 2) return
+    if (over || pool.length < 2 || viewingPicture) return
     const want = Math.min(pool.length, 4, 1 + Math.floor(level / 2))
     if (rocks.length >= want) return
     const t = setTimeout(() => {
@@ -81,7 +83,7 @@ export default function Meteor({ id }: { id: string }) {
       setRocks(rs => (rs.length < want ? [...rs, rock] : rs))
     }, 500 + Math.random() * 800)
     return () => clearTimeout(t)
-  }, [rocks.length, over, level, pool]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rocks.length, over, level, pool, viewingPicture]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Anything that reaches the floor costs a life.
   useEffect(() => {
@@ -190,6 +192,7 @@ export default function Meteor({ id }: { id: string }) {
                    data-near={r.y > FLOOR - 22}
                    style={{ left: `${r.x}%`, top: `${r.y}%` }}>
                 {r.card.term}
+                <CardPicture image={r.card.termImage} label="Term image" className="meteor-picture" onEnlarge={setViewingPicture}/>
               </div>
             ))}
             <div className="meteor-floor" />

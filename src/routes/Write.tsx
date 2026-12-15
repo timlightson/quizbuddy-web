@@ -1,3 +1,4 @@
+import CardPicture from '../components/CardPicture'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import { buildQueue, gradeAnswer, studyOrder } from '../lib/srs'
@@ -127,7 +128,7 @@ export default function Write({ id }: { id: string }) {
           <div className="eyebrow mb12">{askDef ? 'Definition' : 'Term'}</div>
           <div className="card card-pad mb24" style={{ padding: '30px 26px' }}>
             <div className="row-between">
-              <div className="display" style={{ fontSize: 'clamp(20px, 2.8vw, 28px)' }}>{prompt}</div>
+              <div className="display card-side-text" style={{ fontSize: 'clamp(20px, 2.8vw, 28px)' }}>{prompt}</div>
               {settings.ttsEnabled && (
                 <button className="btn btn-ghost btn-icon" aria-label="Speak"
                         onClick={() => speak(prompt!, askDef ? set.defLang : set.termLang, settings.ttsRate)}>
@@ -135,6 +136,7 @@ export default function Write({ id }: { id: string }) {
                 </button>
               )}
             </div>
+            <CardPicture image={askDef ? card?.defImage : card?.termImage} label={askDef ? 'Definition image' : 'Term image'}/>
           </div>
 
           <input
@@ -169,8 +171,9 @@ export default function Write({ id }: { id: string }) {
                   </span>
                 </div>
                 {verdict !== 'correct' && (
-                  <div className="fs14 mb4"><span className="muted">Answer: </span>{answer}</div>
+                  <div className="fs14 mb4 card-side-text"><span className="muted">Answer: </span>{answer}</div>
                 )}
+                <CardPicture image={askDef ? card?.termImage : card?.defImage} label={askDef ? 'Term image' : 'Definition image'}/>
                 {verdict === 'close' && typed.trim() && (
                   <div className="hint">You wrote "{typed.trim()}" — spelling counts on a test, so note the difference.</div>
                 )}

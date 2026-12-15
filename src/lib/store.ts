@@ -1,10 +1,11 @@
 import { create } from 'zustand'
-import { session, device } from './accountSession'
+import { session, device, snapshot } from './accountSession'
 import { guestKey, guestStorage } from './guestStorage'
 import { persist } from 'zustand/middleware'
 import type { AppState, Card, Folder, GameKind, ID, Settings, StudySet, TestResult } from './types'
 import { DEFAULT_SETTINGS } from './types'
 import { masteryOf, schedule, type Grade } from './srs'
+import { imageField, imageLibraryBudget, validCardImage, type CardSide } from './cardImages'
 import { delatex } from './latex'
 import { dayKey, uid } from './utils'
 import { blankCard, blankSet, freshCard } from './factory'
@@ -20,6 +21,7 @@ interface Actions {
 
   addCards: (setId: ID, cards: Card[]) => void
   updateCard: (setId: ID, cardId: ID, patch: Partial<Card>) => void
+  setCardImage: (setId: ID, cardId: ID, side: CardSide, image?: string) => void
   removeCard: (setId: ID, cardId: ID) => void
   toggleStar: (setId: ID, cardId: ID) => void
   reorderCards: (setId: ID, from: number, to: number) => void
@@ -102,6 +104,31 @@ export const useStore = create<AppState & Actions>()(
               cards: s.cards.map(c => (c.id === cardId ? { ...c, ...patch } : c)),
             }),
         })),
+
+      setCardImage: (setId, cardId, side, image) => {
+        const state = get()
+        const card = state.sets.find(studySet => studySet.id === setId)?.cards.find(card => card.id === cardId)
+        if (!card) throw new Error('This card was removed before the image could be saved.')
+        const field = imageField[side]
+        if (image === card[field]) return
+        if (image !== undefined) {
+          if (!validCardImage(image)) throw new Error('This picture could not be saved.')
+          const candidate = snapshot(state)
+          candidate.sets = state.sets.map(studySet => studySet.id !== setId ? studySet : {
+            ...studySet, cards:studySet.cards.map(card => card.id === cardId ? {...card, [field]:image} : card),
+          })
+          if (new TextEncoder().encode(JSON.stringify(candidate)).length > imageLibraryBudget) {
+            throw new Error('Your library is close to its 1.5 MB sync limit. Try a smaller crop or remove an image before adding this one.')
+          }
+        }
+        try { state.updateCard(setId, cardId, { [field]:image }) }
+        catch {
+          // If browser storage fills up, undo the image patch alone.
+          try { get().updateCard(setId, cardId, { [field]:card[field] }) }
+          catch { /* The previous image is restored in memory. */ }
+          throw new Error('Browser storage could not save the image change. Your card text is still in the editor.')
+        }
+      },
 
       removeCard: (setId, cardId) =>
         set(st => ({
