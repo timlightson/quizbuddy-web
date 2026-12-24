@@ -248,7 +248,7 @@ export default function Create() {
   return (
     <div className="wrap wrap-wide">
       <div className="row g12 mb4">
-        <div className="action-ic" style={{ background: 'var(--accent)', color: '#fff', margin: 0, width: 38, height: 38 }}>
+        <div className="action-ic" style={{ background: 'linear-gradient(140deg,#7c6cf0,#4aa8ff)', margin: 0, width: 38, height: 38 }}>
           <ISpark size={18} />
         </div>
         <div className="h1">Create</div>

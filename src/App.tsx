@@ -223,7 +223,7 @@ function Sidebar({ open, close }: { open: boolean; close: () => void }) {
                 <span>{f.name}</span>
               </div>
               {inside.map(s => (
-                <button key={s.id} className="side-item" data-on={seg[1] === s.id} title={s.title}
+                <button key={s.id} className="side-item" data-on={seg[1] === s.id}
                         onClick={() => goTo(`/set/${s.id}`)}>
                   <i className="side-dot" style={{ background: gradient(s.id) }} />
                   <span className="trunc">{s.title}</span>
@@ -235,7 +235,7 @@ function Sidebar({ open, close }: { open: boolean; close: () => void }) {
         {sets.filter(s => !s.folderId).map(s => {
           const due = dueCount(s.cards)
           return (
-            <button key={s.id} className="side-item" data-on={seg[1] === s.id} title={s.title}
+            <button key={s.id} className="side-item" data-on={seg[1] === s.id}
                     onClick={() => goTo(`/set/${s.id}`)}>
               <i className="side-dot" style={{ background: gradient(s.id) }} />
               <span className="trunc grow">{s.title}</span>
@@ -313,15 +313,12 @@ export default function App() {
 
   return (
     <div className="app">
-      <button className="skip-link" onClick={() => document.getElementById('main')?.focus()}>
-        Skip to content
-      </button>
       <Sidebar open={navOpen} close={() => setNavOpen(false)} />
       {navOpen && (
         <div onClick={() => setNavOpen(false)}
              style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,.45)' }} />
       )}
-      <main className="main" id="main" tabIndex={-1}>
+      <main className="main">
         <button className="btn btn-icon" onClick={() => setNavOpen(true)} aria-label="Open menu"
                 style={{ position: 'fixed', top: 15, left: 14, zIndex: 40, display: 'none' }}
                 data-mobile-nav>
@@ -332,11 +329,10 @@ export default function App() {
           <div className="top">
             <SearchBar />
             <div className="grow" />
-            <button className="btn btn-accent" aria-label="Create" title="Create"
-                    onClick={() => navigate('/create')}>
-              <ISpark size={15} /> <span className="btn-label">Create</span>
+            <button className="btn btn-accent" onClick={() => navigate('/create')}>
+              <ISpark size={15} /> Create
             </button>
-            <button className="btn btn-icon hide-sm" aria-label="New set" title="New set"
+            <button className="btn btn-icon" aria-label="New set"
                     onClick={() => navigate(`/set/${createSet()}/edit`)}>
               <IPlus size={16} />
             </button>
@@ -344,7 +340,7 @@ export default function App() {
               <IFlame size={14} style={{ color: streak > 0 ? 'var(--c-orange)' : 'var(--ink-4)' }} />
               {streak}
             </span>
-            <span className="pill hide-sm" title={`Level ${level} · ${into}/${span} XP`}>
+            <span className="pill" title={`Level ${level} · ${into}/${span} XP`}>
               <ITrophy size={14} style={{ color: 'var(--c-amber)' }} />
               {level}
             </span>

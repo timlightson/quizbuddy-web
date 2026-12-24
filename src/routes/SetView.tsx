@@ -16,27 +16,15 @@ import {
 } from '../components/Icons'
 
 const MODES = [
-  { key: 'cards',  name: 'Flashcards', icon: ICards,  sub: 'Flip and self-grade' },
-  { key: 'anki',   name: 'Anki Study', icon: ITarget, sub: 'Spaced review' },
-  { key: 'learn',  name: 'Learn',      icon: IBrain,  sub: 'One pass per card' },
-  { key: 'test',   name: 'Test',       icon: IList,   sub: 'Generated exam' },
-  { key: 'write',  name: 'Write',      icon: IPen,    sub: 'Type the answer' },
-  { key: 'match',  name: 'Match',      icon: ILayers, sub: 'Beat the clock' },
-  { key: 'meteor', name: 'Meteor',     icon: IGame,   sub: 'Type before it lands' },
-  { key: 'rush',   name: 'Quiz Rush',  icon: IBolt,   sub: 'Speed round' },
+  { key: 'cards',  name: 'Flashcards', icon: ICards, sub: 'Flip and self-grade',  color: '#7c6cf0' },
+  { key: 'anki',   name: 'Anki Study', icon: ITarget, sub: 'Spaced review',      color: '#06b6d4' },
+  { key: 'learn',  name: 'Learn',      icon: IBrain, sub: 'One pass per card',   color: '#2fe0b0' },
+  { key: 'test',   name: 'Test',       icon: IList,  sub: 'Generated exam',       color: '#4aa8ff' },
+  { key: 'write',  name: 'Write',      icon: IPen,   sub: 'Type the answer',      color: '#f472b6' },
+  { key: 'match',  name: 'Match',      icon: ILayers, sub: 'Beat the clock',      color: '#ffb020' },
+  { key: 'meteor', name: 'Meteor',     icon: IGame,  sub: 'Type before it lands', color: '#ff6b6b' },
+  { key: 'rush',   name: 'Quiz Rush',  icon: IBolt,  sub: 'Speed round',          color: '#fb923c' },
 ] as const
-
-/**
- * Twelve equal tiles is a hard menu to choose from. Grouped by what you're
- * trying to do, each group gets one colour, so colour means something here.
- */
-const MODE_GROUPS = [
-  { id: 'study', label: 'Review',        keys: ['cards', 'anki', 'learn', 'deep'] },
-  { id: 'test',  label: 'Test yourself', keys: ['test', 'write', 'blank', 'swap'] },
-  { id: 'play',  label: 'Games',         keys: ['match', 'meteor', 'rush', 'quest'] },
-] as const
-
-const ALL_MODES = [...MODES, ...PRACTICE_MODES]
 
 export default function SetView({ id }: { id: string }) {
   const set = useStore(s => s.sets.find(x => x.id === id))
@@ -134,22 +122,15 @@ export default function SetView({ id }: { id: string }) {
           <ILayers size={14}/> Mix decks
         </button>
       </div>
-      <div className="mode-groups mb24">
-        {MODE_GROUPS.map(g => (
-          <section key={g.id} className="mode-group" data-group={g.id} aria-label={g.label}>
-            <h3 className="mode-group-label">{g.label}</h3>
-            <div className="mode-grid study-mode-grid">
-              {g.keys.map(key => ALL_MODES.find(m => m.key === key)).filter(Boolean).map(m => m && (
-                <button key={m.key} className="mode" onClick={() => start(m.key)}>
-                  <div className="mode-ic"><m.icon size={17} /></div>
-                  <div style={{ minWidth: 0 }}>
-                    <div className="mode-name">{m.name}</div>
-                    <div className="mode-sub">{m.sub}</div>
-                  </div>
-                </button>
-              ))}
+      <div className="mode-grid study-mode-grid mb24">
+        {[...MODES, ...PRACTICE_MODES].map(m => (
+          <button key={m.key} className="mode" onClick={() => start(m.key)}>
+            <div className="mode-ic" style={{ background: m.color }}><m.icon size={17} /></div>
+            <div style={{ minWidth: 0 }}>
+              <div className="mode-name">{m.name}</div>
+              <div className="mode-sub">{m.sub}</div>
             </div>
-          </section>
+          </button>
         ))}
       </div>
 

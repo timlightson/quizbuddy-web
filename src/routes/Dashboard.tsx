@@ -11,23 +11,23 @@ import { useStreak, useLevel } from '../App'
 
 const ACTIONS = [
   {
-    name: 'Upload a file', icon: IUpload,
+    name: 'Upload a file', icon: IUpload, color: 'linear-gradient(140deg,#7c6cf0,#4aa8ff)',
     desc: 'Turn a PDF, doc, or photo of your notes into a deck.', cta: 'Upload', to: '/create',
   },
   {
-    name: 'Build with AI', icon: ISpark,
+    name: 'Build with AI', icon: ISpark, color: 'linear-gradient(140deg,#2fe0b0,#4aa8ff)',
     desc: 'Chat your way to the deck you want, then edit it.', cta: 'Create', to: '/create',
   },
   {
-    name: 'Flashcards', icon: ICards,
+    name: 'Flashcards', icon: ICards, color: 'linear-gradient(140deg,#fb923c,#ff6b6b)',
     desc: 'Write your own cards and start studying.', cta: 'Create', to: 'new',
   },
   {
-    name: 'Practice test', icon: IList,
+    name: 'Practice test', icon: IList, color: 'linear-gradient(140deg,#f472b6,#7c6cf0)',
     desc: 'Generate an exam from any set you own.', cta: 'Start', to: 'test',
   },
   {
-    name: 'Play a game', icon: IGame,
+    name: 'Play a game', icon: IGame, color: 'linear-gradient(140deg,#ffb020,#fb923c)',
     desc: 'Match, Meteor, or Quiz Rush — all count toward your schedule.', cta: 'Play', to: 'game',
   },
 ]
@@ -43,21 +43,30 @@ function SetCard({ id }: { id: string }) {
   }, [set.cards])
   const strong = counts[3] + counts[4]
 
-  // "Biology" over "Biology — The Cell" says the same thing twice and costs the
-  // title its room, so the subject only shows when it adds something.
-  const kicker = set.subject && !set.title.toLowerCase().startsWith(set.subject.toLowerCase())
-    ? set.subject : null
-
   return (
-    <button className="card card-hover set-card" onClick={() => navigate(`/set/${set.id}`)}>
-      <div className="cover set-card-cover" style={{ background: gradient(set.id) }}>
-        <div className="set-card-head">
-          {kicker && <div className="set-card-kicker">{kicker}</div>}
-          <div className="set-card-title">{set.title}</div>
+    <button className="card card-hover" style={{ overflow: 'hidden', textAlign: 'left', padding: 0 }}
+            onClick={() => navigate(`/set/${set.id}`)}>
+      <div className="cover" style={{ background: gradient(set.id), borderRadius: 0, minHeight: 88 }}>
+        <div style={{ position: 'relative' }}>
+          <div className="fs12" style={{ opacity: .85, fontWeight: 600 }}>
+            {set.subject || 'General'}
+          </div>
+          <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-.02em', marginTop: 2 }}
+               className="trunc">
+            {set.title}
+          </div>
         </div>
-        {due > 0 && <span className="set-card-due">{due} due</span>}
+        {due > 0 && (
+          <span style={{
+            position: 'absolute', top: 14, right: 14, zIndex: 1,
+            background: 'rgba(0,0,0,.32)', color: '#fff',
+            padding: '3px 9px', borderRadius: 999, fontSize: 11.5, fontWeight: 700,
+          }}>
+            {due} due
+          </span>
+        )}
       </div>
-      <div className="set-card-body">
+      <div style={{ padding: 16 }}>
         <MasteryBar counts={counts} />
         <div className="row-between mt10">
           <span className="fs12 muted">{pct(strong, set.cards.length)}% strong</span>
@@ -141,17 +150,15 @@ export default function Dashboard() {
             : 'All caught up. Nothing is due right now.'}
       </div>
 
-      <div className="actions-wrap mb32">
-      <div className="actions">
+      <div className="actions mb32">
         {ACTIONS.map(a => (
           <button key={a.name} className="action" onClick={() => act(a.to)}>
-            <div className="action-ic"><a.icon size={20} /></div>
+            <div className="action-ic" style={{ background: a.color }}><a.icon size={20} /></div>
             <div className="action-name">{a.name}</div>
             <div className="action-desc">{a.desc}</div>
             <span className="action-go">{a.cta} <IChevR size={13} /></span>
           </button>
         ))}
-      </div>
       </div>
 
       <div className="grid3 g12 mb32">
@@ -172,8 +179,7 @@ export default function Dashboard() {
         <div className="card card-pad row g14">
           <div className="action-ic" style={{
             margin: 0, width: 46, height: 46,
-            background: streak > 0 ? 'var(--amber-soft)' : 'var(--surface-3)',
-            color: streak > 0 ? 'var(--amber)' : 'var(--ink-4)',
+            background: streak > 0 ? 'linear-gradient(140deg,#ffb020,#fb923c)' : 'var(--surface-3)',
           }}>
             <IFlame size={20} />
           </div>
