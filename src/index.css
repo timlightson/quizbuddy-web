@@ -415,8 +415,6 @@
     font-weight: 500;
     line-height: 1.28;
     letter-spacing: -0.02em;
-    max-height: 100%;
-    overflow-y: auto;
   }
   .flip-text-sm { font-size: clamp(17px, 2.2vw, 23px); line-height: 1.45; }
   .flip-corner { position: absolute; top: 18px; left: 22px; }
@@ -1421,3 +1419,137 @@
 .flashcard-sections > div { border-top: 1px solid var(--line); padding-top: 8px; }
 .flashcard-sections dt { font-weight: 650; }
 .flashcard-sections dd { margin: 4px 0 0; }
+
+
+/* ============================================================
+   Personality: a study desk. Dotted paper, stacked decks,
+   stickers, highlighter. Unlayered so it sits over the base.
+   ============================================================ */
+:root { --dot: rgb(255 255 255 / .07); --hl: rgb(255 176 32 / .5); --sticker: #ffd84d; }
+[data-theme="light"] { --dot: rgb(20 20 60 / .10); --hl: rgb(255 208 60 / .75); }
+
+svg { flex-shrink: 0; }
+
+.main, .lp {
+  background:
+    radial-gradient(620px 420px at 88% -4%, rgb(124 108 240 / .26), transparent 70%),
+    radial-gradient(560px 420px at 4% 46%, rgb(47 224 176 / .11), transparent 70%),
+    radial-gradient(620px 420px at 96% 96%, rgb(255 107 107 / .12), transparent 70%),
+    radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 1.5px) 0 0 / 22px 22px,
+    var(--paper);
+  background-attachment: fixed;
+}
+
+.greet { font-size: clamp(34px, 4.4vw, 52px); }
+.hl {
+  background: linear-gradient(100deg, transparent 1%, var(--hl) 3%, var(--hl) 97%, transparent 99%) 0 88% / 100% 38% no-repeat;
+  padding: 0 .12em; margin: 0 -.12em;
+}
+
+.sticker {
+  display: inline-block; padding: 5px 11px; border-radius: 9px;
+  background: var(--sticker); color: #1c1605;
+  font-size: 12.5px; font-weight: 800; letter-spacing: -.01em;
+  border: 2px solid #fff; box-shadow: 0 6px 14px -4px rgb(0 0 0 / .45);
+  transform: rotate(5deg);
+}
+.sticker-due { position: absolute; top: 10px; right: 10px; z-index: 2; }
+
+/* Buttons you want to press */
+.btn-accent {
+  background: linear-gradient(180deg, #8475f5, #5f4fdb); border-color: #4c3dc0;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 3px 0 #4335ab, 0 12px 22px -8px rgb(108 92 231 / .7);
+}
+.btn-accent:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .2); }
+
+/* Home action cards: each lit by its own colour */
+.actions-wrap { container-type: inline-size; }
+.actions { padding: 8px 4px 16px; }
+@container (min-width: 940px) {
+  .actions { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: visible; }
+}
+.action {
+  border-color: color-mix(in srgb, var(--c) 32%, var(--line));
+  background: linear-gradient(165deg, color-mix(in srgb, var(--c) 24%, var(--surface)), var(--surface) 62%);
+}
+.action .action-ic { width: 54px; height: 54px; border-radius: 17px; transform: rotate(-5deg);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .4), 0 12px 22px -8px var(--c); transition: transform .3s var(--ease-out); }
+.action-ic svg { width: 25px; height: 25px; }
+.action:hover { border-color: var(--c); transform: translateY(-6px); box-shadow: 0 24px 40px -18px var(--c); }
+.action:hover .action-ic { transform: rotate(7deg) scale(1.1); }
+.action:hover .action-go { background: var(--c); }
+
+/* Sets look like decks: two sheets showing under each card */
+.grid-auto:has(.deck-card) { gap: 32px 30px; padding: 4px 12px 24px 2px; }
+.deck-card {
+  --edge: var(--line-strong);
+  transform: rotate(var(--tilt, 0deg));
+  box-shadow: 6px 6px 0 -1px var(--surface-2), 6px 6px 0 0 var(--edge),
+              12px 12px 0 -1px var(--surface-3), 12px 12px 0 0 var(--edge), 0 26px 34px -16px rgb(0 0 0 / .5);
+  transition: transform .28s var(--ease-out), box-shadow .28s var(--ease-out);
+}
+.deck-card:nth-child(3n+1) { --tilt: -1.1deg; }
+.deck-card:nth-child(3n+2) { --tilt: .8deg; }
+.deck-card:nth-child(3n)   { --tilt: -.5deg; }
+.deck-card:hover {
+  transform: translate(-4px, -7px);
+  box-shadow: 9px 10px 0 -1px var(--surface-2), 9px 10px 0 0 var(--edge),
+              18px 20px 0 -1px var(--surface-3), 18px 20px 0 0 var(--edge), 0 40px 46px -18px rgb(0 0 0 / .55);
+}
+.deck-card .cover { min-height: 128px !important; text-shadow: 0 1px 3px rgb(0 0 0 / .4); }
+.cover-mark {
+  position: absolute; right: -6px; top: -26px; font-size: 108px; line-height: 1; font-weight: 900;
+  letter-spacing: -.07em; opacity: .2; transform: rotate(-9deg); pointer-events: none;
+}
+
+/* Set page: its own cards fanned over the header */
+.cover-hero { min-height: 232px; }
+.cover-hero > div:not(.hero-stack) { max-width: 60%; z-index: 1; }
+.hero-stack { position: absolute; right: 56px; top: 50%; width: 270px; height: 172px; translate: 0 -50%; }
+.hero-card {
+  position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center;
+  border-radius: 18px; background: #fffdf6; color: #17171c; overflow: hidden;
+  font-family: var(--serif); font-size: 23px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere;
+  box-shadow: 0 18px 34px -12px rgb(0 0 0 / .5);
+  transform: translate(calc((var(--i) - 1) * 16px), calc((var(--i) - 1) * 9px)) rotate(calc((var(--i) - 1.4) * -8deg));
+  transition: transform .4s var(--ease-out);
+}
+.hero-card::before { content: ''; position: absolute; left: 0; right: 0; top: 32px; height: 2px; background: rgb(255 107 107 / .55); }
+.cover-hero:hover .hero-card { transform: translate(calc((var(--i) - 1) * 44px), calc((var(--i) - 1) * 10px)) rotate(calc((var(--i) - 1) * 11deg)); }
+
+.mode { background: linear-gradient(120deg, color-mix(in srgb, var(--c) 17%, var(--surface)), var(--surface) 65%); }
+.mode .mode-ic { box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 8px 16px -6px var(--c); transition: transform .25s var(--ease-out); }
+.mode:hover { border-color: var(--c); box-shadow: 0 18px 30px -16px var(--c); }
+.mode:hover .mode-ic { transform: rotate(-10deg) scale(1.14); }
+
+/* Landing */
+.lp-stk { position: absolute !important; font-size: 16px; padding: 9px 16px; border-radius: 12px; }
+.lp-stk-a { left: 9%; top: 62px; transform: rotate(-11deg); }
+.lp-stk-b { right: 9%; top: 56px; transform: rotate(9deg); background: #2fe0b0; }
+.lp-stk-c { right: 3%; top: 400px; transform: rotate(-6deg); background: #ff9d9d; }
+.lp-preview .lp-shot { box-shadow: 0 0 0 1px var(--line-strong), 0 50px 80px -30px rgb(124 108 240 / .6); }
+.lp-preview { position: relative; isolation: isolate; }
+.lp-preview::before, .lp-preview::after {
+  content: ''; position: absolute; z-index: -1; inset: 0 0 50px; border-radius: var(--r-xl);
+}
+.lp-preview::before { background: linear-gradient(140deg, #7c6cf0, #4aa8ff); transform: rotate(-2.6deg); }
+.lp-preview::after  { background: linear-gradient(140deg, #fb923c, #ff6b6b); transform: rotate(2.2deg); }
+.lp-card:nth-child(odd):hover { transform: translateY(-6px) rotate(-1.2deg); }
+.lp-card:nth-child(even):hover { transform: translateY(-6px) rotate(1.2deg); }
+
+@media (max-width: 1180px) { .lp-stk, .hero-stack { display: none; } .cover-hero > div:not(.hero-stack) { max-width: none; } }
+@media (max-width: 640px) {
+  .top { gap: 8px; }
+  .top > .grow, .top .hide-sm { display: none; }
+  .search { min-width: 0; }
+}
+
+.btn { text-decoration: none; }
+
+/* Phones: the landing nav pushed "Start studying" off screen, and long demo
+   titles stretched their column past the edge. */
+@media (max-width: 900px) { .demo-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .lp-nav { padding: 12px 16px; gap: 6px; }
+  .lp-nav a.btn, .lp-nav .side-word { display: none; }
+}

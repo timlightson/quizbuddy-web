@@ -161,6 +161,9 @@ export default function Landing() {
 
       <div className="lp-wrap">
         <header className="lp-hero">
+          <span className="sticker lp-stk lp-stk-a" aria-hidden="true">no ads, ever ✦</span>
+          <span className="sticker lp-stk lp-stk-b" aria-hidden="true">AI decks ⚡</span>
+          <span className="sticker lp-stk lp-stk-c" aria-hidden="true">12 study modes</span>
           <div className="lp-badge">
             <b>FREE</b> No ads or paywall
           </div>

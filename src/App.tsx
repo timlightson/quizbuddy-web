@@ -332,7 +332,7 @@ export default function App() {
             <button className="btn btn-accent" onClick={() => navigate('/create')}>
               <ISpark size={15} /> Create
             </button>
-            <button className="btn btn-icon" aria-label="New set"
+            <button className="btn btn-icon hide-sm" aria-label="New set"
                     onClick={() => navigate(`/set/${createSet()}/edit`)}>
               <IPlus size={16} />
             </button>
@@ -340,7 +340,7 @@ export default function App() {
               <IFlame size={14} style={{ color: streak > 0 ? 'var(--c-orange)' : 'var(--ink-4)' }} />
               {streak}
             </span>
-            <span className="pill" title={`Level ${level} · ${into}/${span} XP`}>
+            <span className="pill hide-sm" title={`Level ${level} · ${into}/${span} XP`}>
               <ITrophy size={14} style={{ color: 'var(--c-amber)' }} />
               {level}
             </span>

@@ -74,6 +74,14 @@ export default function SetView({ id }: { id: string }) {
   return (
     <div className="wrap">
       <div className="cover cover-hero mb24" style={{ background: gradient(set.id) }}>
+        {/* A loose stack of this set's own cards, fanned off the right edge. */}
+        <div className="hero-stack" aria-hidden="true">
+          {set.cards.filter(c => c.term.trim()).slice(0, 3).reverse().map((c, i) => (
+            <div key={c.id} className="hero-card" style={{ ['--i' as string]: i }}>
+              <span>{c.term}</span>
+            </div>
+          ))}
+        </div>
         <div style={{ position: 'relative' }}>
           <div className="row g8 mb8 wrap-flex">
             <span className="badge" style={{ background: 'rgba(0,0,0,.28)', color: '#fff' }}>
@@ -124,7 +132,8 @@ export default function SetView({ id }: { id: string }) {
       </div>
       <div className="mode-grid study-mode-grid mb24">
         {[...MODES, ...PRACTICE_MODES].map(m => (
-          <button key={m.key} className="mode" onClick={() => start(m.key)}>
+          <button key={m.key} className="mode" onClick={() => start(m.key)}
+                  style={{ ['--c' as string]: m.color }}>
             <div className="mode-ic" style={{ background: m.color }}><m.icon size={17} /></div>
             <div style={{ minWidth: 0 }}>
               <div className="mode-name">{m.name}</div>

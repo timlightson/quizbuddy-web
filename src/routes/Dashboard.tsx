@@ -44,9 +44,10 @@ function SetCard({ id }: { id: string }) {
   const strong = counts[3] + counts[4]
 
   return (
-    <button className="card card-hover" style={{ overflow: 'hidden', textAlign: 'left', padding: 0 }}
+    <button className="card card-hover deck-card" style={{ overflow: 'hidden', textAlign: 'left', padding: 0 }}
             onClick={() => navigate(`/set/${set.id}`)}>
       <div className="cover" style={{ background: gradient(set.id), borderRadius: 0, minHeight: 88 }}>
+        <span className="cover-mark" aria-hidden="true">{initials(set.title)}</span>
         <div style={{ position: 'relative' }}>
           <div className="fs12" style={{ opacity: .85, fontWeight: 600 }}>
             {set.subject || 'General'}
@@ -57,13 +58,7 @@ function SetCard({ id }: { id: string }) {
           </div>
         </div>
         {due > 0 && (
-          <span style={{
-            position: 'absolute', top: 14, right: 14, zIndex: 1,
-            background: 'rgba(0,0,0,.32)', color: '#fff',
-            padding: '3px 9px', borderRadius: 999, fontSize: 11.5, fontWeight: 700,
-          }}>
-            {due} due
-          </span>
+          <span className="sticker sticker-due">{due} due</span>
         )}
       </div>
       <div style={{ padding: 16 }}>
@@ -141,7 +136,10 @@ export default function Dashboard() {
 
   return (
     <div className="wrap wrap-wide">
-      <div className="h1 mb4">{greeting}.</div>
+      <div className="h1 mb4 greet">
+        {greeting.split(' ').slice(0, -1).join(' ')}{' '}
+        <span className="hl">{greeting.split(' ').slice(-1)[0]}.</span>
+      </div>
       <div className="body-lg mb24">
         {totalDue > 0
           ? `${plural(totalDue, 'card')} ready across ${plural(dueSets.length, 'set')}.`
@@ -150,15 +148,18 @@ export default function Dashboard() {
             : 'All caught up. Nothing is due right now.'}
       </div>
 
-      <div className="actions mb32">
+      <div className="actions-wrap mb32">
+      <div className="actions">
         {ACTIONS.map(a => (
-          <button key={a.name} className="action" onClick={() => act(a.to)}>
+          <button key={a.name} className="action" onClick={() => act(a.to)}
+                  style={{ ['--c' as string]: a.color.match(/#[0-9a-f]{6}/i)?.[0] }}>
             <div className="action-ic" style={{ background: a.color }}><a.icon size={20} /></div>
             <div className="action-name">{a.name}</div>
             <div className="action-desc">{a.desc}</div>
             <span className="action-go">{a.cta} <IChevR size={13} /></span>
           </button>
         ))}
+      </div>
       </div>
 
       <div className="grid3 g12 mb32">
