@@ -239,6 +239,26 @@ export function levenshtein(a: string, b: string): number {
   return prev[b.length]
 }
 
+/** Prefixes that flip a word's meaning while looking like a typo. */
+const PREFIXES = ['hyper','hypo','inter','intra','macro','micro','endo','exo','ante','anti','pre','pro','ab','ad','af','ef']
+
+/**
+ * Whether a near miss can be a slip of the keyboard. A different number, or a
+ * different start to a word (afferent/efferent, abduction/adduction), is a
+ * different answer however few letters it is off by.
+ */
+function couldBeTypo(given: string, expected: string): boolean {
+  if ((given.match(/\d+/g) ?? []).join() !== (expected.match(/\d+/g) ?? []).join()) return false
+  const a = given.split(' '), b = expected.split(' ')
+  if (a.length !== b.length) return true
+  const prefix = (w: string) => PREFIXES.find(p => w.startsWith(p))
+  return a.every((w, i) => w === b[i] ||
+    (w.slice(0, 2) === b[i].slice(0, 2) && prefix(w) === prefix(b[i])))
+}
+
+/** Long definitions can't be marked fairly word for word, so ask for the term. */
+export const asksForTerm = (def: string) => def.trim().length > 40
+
 export type GradeVerdict = 'correct' | 'close' | 'wrong'
 
 /**
@@ -254,7 +274,7 @@ export function gradeAnswer(input: string, expected: string, mode: Settings['gra
 
   if (mode === 'strict') {
     // Only forgive a single typo on longer answers.
-    return levenshtein(given, exact) <= (exact.length > 8 ? 1 : 0) ? 'close' : 'wrong'
+    return couldBeTypo(given, exact) && levenshtein(given, exact) <= (exact.length > 8 ? 1 : 0) ? 'close' : 'wrong'
   }
 
   const givenLoose = loosen(input)
@@ -267,7 +287,7 @@ export function gradeAnswer(input: string, expected: string, mode: Settings['gra
 
   for (const alt of alts.length ? alts : [loosen(expected)]) {
     const d = levenshtein(givenLoose, alt)
-    if (d <= tolerance(alt.length)) return 'close'
+    if (d <= tolerance(alt.length) && couldBeTypo(givenLoose, alt)) return 'close'
   }
 
   if (mode === 'lenient') {
@@ -275,7 +295,7 @@ export function gradeAnswer(input: string, expected: string, mode: Settings['gra
     for (const alt of alts) {
       if (alt.length >= 4 && (givenLoose.includes(alt) || alt.includes(givenLoose))) {
         const ratio = Math.min(givenLoose.length, alt.length) / Math.max(givenLoose.length, alt.length)
-        if (ratio >= 0.6) return 'close'
+        if (ratio >= 0.6 && couldBeTypo(givenLoose, alt)) return 'close'
       }
     }
   }

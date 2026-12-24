@@ -13,7 +13,7 @@ const FEATURES = [
   {
     icon: IUpload, color: 'linear-gradient(140deg,#7c6cf0,#4aa8ff)',
     title: 'Upload anything',
-    body: 'A lecture PDF, exported slides, a Word doc, or a photo of your handwritten notes. Files go to the model as-is, so diagrams, tables and scanned pages survive.',
+    body: 'A lecture PDF, exported slides, a Word doc, or a photo of your handwritten notes. PDFs and photos go to the AI whole, so diagrams and tables survive. Word docs are read as text.',
   },
   {
     icon: ISpark, color: 'linear-gradient(140deg,#2fe0b0,#4aa8ff)',
@@ -47,7 +47,7 @@ const ROWS: [string, boolean | string, boolean | string][] = [
   ['Ads', 'Free tier', false],
   ['Learn and Test modes', 'Paid', true],
   ['True spaced repetition (SM-2)', false, true],
-  ['AI decks from your own PDFs and photos', 'Paid', true],
+  ['AI decks from your own PDFs and photos', 'Paid', 'Free app, your own AI key'],
   ['Offline after first load', 'Paid', true],
   ['Study without an account', 'Limited', true],
   ['Price', '$35.99 / year', 'Free forever'],
@@ -173,7 +173,7 @@ export default function Landing() {
           </h1>
           <p className="lp-sub">
             Upload your lecture notes — even a photo of your handwriting — and get a
-            deck back in seconds. Then study it with spaced repetition, one-pass Learn,
+            deck back in seconds. Then study it with spaced repetition, Learn rounds that bring back what you miss,
             or one of the study games.
           </p>
           <div className="row g10 mt24" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -189,6 +189,9 @@ export default function Landing() {
             <span className="hint row g6"><ICheck size={13} style={{ color: 'var(--green)' }} /> No sign-up</span>
             <span className="hint row g6"><ICheck size={13} style={{ color: 'var(--green)' }} /> Open source</span>
           </div>
+          <p className="hint mt12">
+            AI decks run on your own key, and Google's Gemini has a free one. Typing or importing cards needs no key.
+          </p>
           <Preview onDemo={toDemo} />
         </header>
 
@@ -300,7 +303,7 @@ export default function Landing() {
           <a className="lp-link" href={REPO} target="_blank" rel="noreferrer">Source</a>
           <a className="lp-link" href={`${REPO}/blob/main/LICENSE`} target="_blank" rel="noreferrer">MIT License</a>
           <a className="lp-link" href={`${REPO}/issues`} target="_blank" rel="noreferrer">Report a bug</a>
-          <span className="dim">Runs entirely in your browser.</span>
+          <span className="dim">Your sets stay on this device unless you sign in.</span>
         </footer>
       </div>
     </div>

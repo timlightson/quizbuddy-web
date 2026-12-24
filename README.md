@@ -29,7 +29,7 @@ npm run build
 ## What's in it
 
 **Study modes**
-- **Learn** — one pass through all complete cards, with multiple choice for newer
+- **Learn** — every complete card, with misses coming back a few cards later, with multiple choice for newer
   cards and typed recall for more familiar ones. Misses move up in future practice.
 - **Anki Study** — due cards and new cards, with four confidence ratings and a
   next-review estimate. Easy clears extra review priority from previous misses.
@@ -169,7 +169,7 @@ npm run build
 ## What's in it
 
 **Study modes**
-- **Learn** — one pass through all complete cards, with multiple choice for newer
+- **Learn** — every complete card, with misses coming back a few cards later, with multiple choice for newer
   cards and typed recall for more familiar ones. Misses move up in future practice.
 - **Anki Study** — due cards and new cards, with four confidence ratings and a
   next-review estimate. Easy clears extra review priority from previous misses.

@@ -276,7 +276,7 @@
   }
   .field { display: flex; flex-direction: column; gap: 6px; }
   .label { font-size: 13px; font-weight: 500; color: var(--ink-2); }
-  .hint { font-size: 12.5px; color: var(--ink-4); line-height: 1.45; }
+  .hint { font-size: 12.5px; color: color-mix(in srgb, var(--ink-3) 45%, var(--ink-2)); line-height: 1.45; }
 
   /* ---------- Badges / chips ---------- */
   .badge {
@@ -1552,4 +1552,140 @@ svg { flex-shrink: 0; }
 @media (max-width: 640px) {
   .lp-nav { padding: 12px 16px; gap: 6px; }
   .lp-nav a.btn, .lp-nav .side-word { display: none; }
+}
+
+/* ---------- Paper: cards, tests and results you could pick up ---------- */
+.paper-card, .sheet, .flip-face {
+  --paper-bg: #fffdf6;
+  --ink: #17171c; --ink-2: #45465a; --ink-3: #62647a; --ink-4: #75778c;
+  --surface: #fffdf6; --surface-2: #f4f0e2; --surface-3: #e9e4d2; --line: #e6e0cd; --line-strong: #d0c9b2;
+  --accent-ink: #4b3dc4; --accent: #6c5ce7; --accent-soft: #eeecfd; --amber: #b7791f;
+  background: var(--paper-bg); color: var(--ink);
+}
+.paper-card { position: relative; border-radius: 16px; padding: 18px; box-shadow: 0 14px 26px -14px rgb(0 0 0 / .5); }
+
+/* The question sits on top of the rest of the deck */
+.prompt-card {
+  min-height: 168px; padding: 54px 26px 26px;
+  background: linear-gradient(rgb(255 107 107 / .55) 0 0) 0 38px / 100% 2px no-repeat, var(--paper-bg);
+  box-shadow: 7px 7px 0 -1px #f1ecdb, 7px 7px 0 0 #cfc8b1, 14px 14px 0 -1px #e4deca, 14px 14px 0 0 #bdb69f, 0 34px 40px -20px rgb(0 0 0 / .55);
+  margin-right: 14px; margin-bottom: 40px !important;
+}
+.prompt-card .display { font-weight: 650; }
+.study-body .choice { transition: transform .18s var(--ease-out), border-color .18s, background .18s; }
+.study-body .choice:hover:not(:disabled) { transform: translateX(6px); }
+.choice[data-state="wrong"] .card-side-text { text-decoration: line-through 2px var(--red); }
+
+/* Rubber stamp on the verdict */
+.verdict { position: relative; }
+.verdict::after {
+  position: absolute; right: 16px; top: 14px; padding: 3px 11px; border: 3px solid currentColor; border-radius: 8px;
+  font-size: 15px; font-weight: 900; letter-spacing: .02em; transform: rotate(8deg); opacity: .85;
+  animation: stamp .28s var(--ease-out); pointer-events: none;
+}
+.verdict[data-v="correct"]::after { content: 'got it'; color: var(--green); }
+.verdict[data-v="close"]::after { content: 'so close'; color: var(--amber); }
+.verdict[data-v="wrong"]::after { content: 'again'; color: var(--red); }
+@keyframes stamp { from { transform: rotate(8deg) scale(1.9); opacity: 0; } }
+
+/* Flashcards */
+.flip-face {
+  border-color: #d0c9b2;
+  background: linear-gradient(rgb(255 107 107 / .55) 0 0) 0 50px / 100% 2px no-repeat,
+    repeating-linear-gradient(transparent 0 33px, rgb(74 130 220 / .13) 33px 34px) 0 52px / 100% 100% no-repeat, var(--paper-bg);
+}
+.flip-text { font-weight: 650; }
+
+/* Results come back as a marked paper */
+.sheet {
+  position: relative; padding: 44px 34px 34px; border-radius: 6px 6px 18px 6px; transform: rotate(-.8deg);
+  background: linear-gradient(90deg, transparent 30px, rgb(255 107 107 / .4) 30px 32px, transparent 32px),
+    repeating-linear-gradient(transparent 0 33px, rgb(74 130 220 / .15) 33px 34px), var(--paper-bg);
+  box-shadow: 0 30px 50px -24px rgb(0 0 0 / .6);
+}
+.sheet::before {
+  content: ''; position: absolute; left: 50%; top: -13px; width: 108px; height: 28px;
+  background: rgb(255 216 77 / .8); transform: translateX(-50%) rotate(-2deg); box-shadow: 0 3px 6px rgb(0 0 0 / .18);
+}
+.sheet .btn:not(.btn-accent) { background: #fff; border-color: var(--line-strong); color: var(--ink); }
+.sheet-sticker { position: absolute; right: -8px; top: 22px; font-size: 16px; padding: 8px 14px; }
+.red-pen {
+  display: inline-block; margin: 0 auto 24px; padding: 8px 32px; color: #d92f3a; border: 4px solid; border-radius: 52% 48% 55% 45% / 58% 46% 54% 42%;
+  font-size: clamp(50px, 9vw, 74px); line-height: 1.05; font-weight: 850; letter-spacing: -.04em; transform: rotate(-5deg);
+}
+.got-away { margin-top: 44px; }
+.got-away-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 18px; }
+.got-away .paper-card { padding: 44px 16px 16px; background: linear-gradient(rgb(255 107 107 / .55) 0 0) 0 30px / 100% 2px no-repeat, var(--paper-bg); transition: transform .25s var(--ease-out); }
+.got-away .paper-card:nth-child(odd) { transform: rotate(-1.4deg); }
+.got-away .paper-card:nth-child(even) { transform: rotate(1.2deg); }
+.got-away .paper-card:hover { transform: translateY(-5px); }
+
+.confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 90; }
+.confetti i { position: absolute; top: -20px; width: 9px; height: 15px; border-radius: 2px; opacity: 0; animation: confetti 2.4s cubic-bezier(.3,.3,.6,1) both; }
+@keyframes confetti { 0% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(34px, 105vh) rotate(640deg); } }
+
+/* Test: numbered questions with a stapled corner */
+.exam-q { position: relative; border-radius: 6px 18px 18px; }
+.exam-q::before { content: ''; position: absolute; left: 12px; top: 11px; width: 26px; height: 4px; border-radius: 3px; background: var(--ink-4); transform: rotate(-32deg); }
+.exam-q > .row-between:first-child { padding-left: 30px; }
+
+/* Match: sticky notes, yellow terms and blue definitions */
+.match-item .match-tile { color: #1d1a10; border-color: transparent; border-radius: 3px 3px 16px 3px; background: #ffe27a; box-shadow: 0 12px 18px -10px rgb(0 0 0 / .55); }
+.match-item .match-tile[data-side="term"] { font-weight: 750; font-size: 15px; }
+.match-item .match-tile[data-side="def"] { background: #bfe3ff; }
+.match-item:nth-child(3n+1) { rotate: -1.3deg; }
+.match-item:nth-child(3n+2) { rotate: .9deg; }
+.match-item .match-tile[data-state="sel"] { border-color: #5f4fdb; box-shadow: 0 0 0 3px rgb(124 108 240 / .5); }
+.match-item .match-tile[data-state="hit"] { background: #7ff0cf; border-color: #0c9c76; }
+.match-item .match-tile[data-state="miss"] { background: #ffb3b3; border-color: #d92f3a; }
+
+/* Meteor: scraps of paper with a definition on them */
+.meteor {
+  width: max-content; max-width: min(270px, 78%); padding: 12px 15px; white-space: pre-wrap; overflow: visible; text-align: left;
+  color: #17171c; background: #fffdf6; border-color: #d0c9b2; font-size: 13.5px; line-height: 1.35;
+  border-radius: 14px 5px 16px 7px / 6px 15px 5px 14px; box-shadow: 0 14px 22px -10px rgb(0 0 0 / .6);
+}
+.meteor[data-near="true"] { color: #8d1420; background: #ffdcdc; }
+.meteor-note { min-height: 22px; margin-top: 12px; text-align: center; font-weight: 700; font-size: 15px; color: var(--green); }
+.meteor-note[data-bad="true"] { color: var(--red); }
+
+/* Deck picker */
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.pick-deck {
+  position: relative; overflow: hidden; min-height: 112px; padding: 14px; border-radius: 14px; color: #fff; text-align: left;
+  display: flex; flex-direction: column; justify-content: flex-end; font-size: 13px; text-shadow: 0 1px 4px rgb(0 0 0 / .55);
+  transition: transform .2s var(--ease-out), box-shadow .2s;
+}
+.pick-deck b { font-size: 15.5px; line-height: 1.2; }
+.pick-deck:hover { transform: translateY(-4px) rotate(-1deg); box-shadow: var(--shadow-lg); }
+
+.toast-action { pointer-events: auto; font-weight: 800; padding: 2px 8px; border-radius: 7px; text-decoration: underline; text-underline-offset: 3px; }
+.side-brand { width: 100%; text-align: left; }
+.lp-hero { overflow: visible; }
+.lp-hero::before { width: min(900px, 100vw); }
+
+@media (max-width: 1000px) { .studio[data-sources="true"] > :last-child { order: -1; } }
+@media (max-width: 900px) {
+  /* Off-screen means off the tab order too, and no shadow leaking in */
+  .side { visibility: hidden; box-shadow: none; transition: transform .24s var(--ease), visibility .24s; }
+  .side[data-open="true"] { visibility: visible; box-shadow: var(--shadow-lg); }
+}
+@media (max-width: 640px) {
+  .study-head { position: relative; }
+  .study-head > .grow { position: absolute; left: 0; right: 0; bottom: 0; max-width: none !important; }
+  .study-head > .grow .bar { height: 4px; border-radius: 0; }
+  .study-head > .nowrap { margin-left: auto; }
+  .sheet { padding: 40px 18px 26px 40px; }
+  .sheet-sticker { right: 2px; top: -16px; }
+  .sheet::before { left: 27%; }
+  .sheet .stat-v { font-size: 21px; white-space: nowrap; }
+  .study-head .hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sheet .grid3 { grid-template-columns: repeat(3, 1fr); }
+  .prompt-card { padding-inline: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } .verdict::after { animation: none; } }
+
+@layer utilities {
+  .mb20 { margin-bottom: 20px } .mt2 { margin-top: 2px } .mt10 { margin-top: 10px }
+  .g2 { gap: 2px } .g14 { gap: 14px } .fs15 { font-size: 15px }
 }

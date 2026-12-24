@@ -6,7 +6,7 @@ import type { Card } from '../lib/types'
 import { cardSides, choiceOptions } from '../lib/practice'
 import { sfx } from '../lib/sound'
 import { navigate, Empty } from '../components/ui'
-import { StudyHead, Summary, useCardPool, useSessionLog } from '../components/study'
+import { StudyHead, Summary, useChoiceKeys, useCardPool, useSessionLog } from '../components/study'
 import { IGame, IBolt } from '../components/Icons'
 import { createStudyDraw, normalize } from '../lib/srs'
 
@@ -42,6 +42,7 @@ export default function Rush({ id }: { id: string }) {
   const [left, setLeft] = useState(ROUND_MS)
   const [qLeft, setQLeft] = useState(PER_Q_MS)
   const [over, setOver] = useState(false)
+  const [missed, setMissed] = useState<Card[]>([])
   const [deck] = useState(createStudyDraw)
   const settled = useRef(false)
 
@@ -72,7 +73,7 @@ export default function Rush({ id }: { id: string }) {
   useEffect(() => {
     if (!running || pool.length < 4 || unavailable.size === pool.length) return
     deck.reset()
-    setScore(0); setStreak(0); setBestStreak(0); setAsked(0); setRight(0)
+    setScore(0); setStreak(0); setBestStreak(0); setAsked(0); setRight(0); setMissed([])
     setLeft(ROUND_MS); setOver(false)
     nextQ()
   }, [pool, running]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -111,6 +112,8 @@ export default function Rush({ id }: { id: string }) {
       if (settings.soundEnabled) sfx.lose()
     }
   }, [over]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useChoiceKeys(q?.options ?? [], opt => answer(opt), running && !over && picked === null && !viewingPicture)
 
   if (!set) {
     return <div className="wrap"><Empty icon={<IGame size={22} />} title="Set not found" body=""
@@ -160,6 +163,7 @@ export default function Rush({ id }: { id: string }) {
       if (settings.soundEnabled) sfx.right()
     } else {
       setStreak(0)
+      setMissed(m => m.some(c => c.id === q.card.id) ? m : [...m, q.card])
       if (settings.soundEnabled) sfx.wrong()
     }
   }
@@ -170,7 +174,9 @@ export default function Rush({ id }: { id: string }) {
         <StudyHead title={set.title} subtitle="Quiz Rush" value={asked} max={asked || 1} setId={set.id} />
         <div className="study-body">
           <Summary
-            title={best !== null && score > best ? 'New high score' : "Time's up"}
+            sticker={score > 0 && score === best ? 'new best!' : undefined}
+            missed={missed}
+            title={score > 0 && score === best ? 'New high score' : "Time's up"}
             lines={[
               { label: 'Score', value: score, tone: 'var(--accent)' },
               { label: 'Correct', value: `${right} / ${asked}` },
@@ -222,7 +228,7 @@ export default function Rush({ id }: { id: string }) {
           {q && (
             <>
               <div className="eyebrow mb8">{reverse ? 'Pick the term' : 'Pick the definition'}</div>
-              <div className="card card-pad mb24 ta-c" style={{ padding: '32px 26px' }}>
+              <div className="paper-card prompt-card mb24 ta-c">
                 <div className="display card-side-text" style={{ fontSize: 'clamp(24px, 3.4vw, 34px)' }}>
                   {q.prompt}
                 </div>

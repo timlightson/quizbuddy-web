@@ -73,9 +73,52 @@ export function useSessionLog() {
   return record
 }
 
+/** 1–4 answer the matching choice, as the badges on the buttons promise. */
+export function useChoiceKeys(options: string[], pick: (option: string) => void, enabled: boolean) {
+  const latest = useRef({ options, pick, enabled })
+  latest.current = { options, pick, enabled }
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const { options, pick, enabled } = latest.current
+      const el = e.target as HTMLElement
+      if (!enabled || e.repeat || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(el.tagName)) return
+      const option = options[Number(e.key) - 1]
+      if (option !== undefined) { e.preventDefault(); pick(option) }
+    }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [])
+}
+
+export const drillPath = (setId: string, cards: Card[]) =>
+  `/study/learn/${setId}?only=${cards.map(c => c.id).join(',')}`
+
+const CONFETTI = ['#7c6cf0', '#2fe0b0', '#ffb020', '#ff6b6b', '#4aa8ff', '#f472b6']
+
+export function Confetti() {
+  return (
+    <div className="confetti" aria-hidden="true">
+      {Array.from({ length: 36 }, (_, i) => (
+        <i key={i} style={{
+          left: `${(i * 29) % 100}%`, background: CONFETTI[i % CONFETTI.length],
+          animationDelay: `${(i % 9) * 70}ms`, rotate: `${(i * 47) % 360}deg`,
+        }} />
+      ))}
+    </div>
+  )
+}
+
+export const gradeSticker = (percent: number) =>
+  percent === 100 ? 'flawless ★' : percent >= 80 ? 'nailed it' : percent >= 50 ? 'getting there' : 'run it back'
+
+/** The end of a round: a marked paper, with what you missed ready to redo. */
 export function Summary({
-  title, lines, setId, onAgain, againLabel = 'Go again',
+  title, lines, setId, onAgain, againLabel = 'Go again', percent, sticker, missed = [], onDrill,
 }: {
+  percent?: number
+  sticker?: string
+  missed?: Card[]
+  onDrill?: () => void
   title: string
   lines: { label: string; value: ReactNode; tone?: string }[]
   setId: string
@@ -83,9 +126,13 @@ export function Summary({
   againLabel?: string
 }) {
   return (
-    <div className="study-center rise-in" style={{ paddingTop: 40 }}>
-      <div className="card card-pad ta-c" style={{ padding: 40 }}>
-        <div className="h1 mb24">{title}</div>
+    <div className="study-center rise-in" style={{ paddingTop: 28 }}>
+      {(sticker || (percent ?? 0) >= 80) && <Confetti />}
+      <div className="sheet ta-c">
+        {(sticker || percent !== undefined) &&
+          <span className="sticker sheet-sticker">{sticker ?? gradeSticker(percent!)}</span>}
+        <div className="h1 mb16">{title}</div>
+        {percent !== undefined && <div className="red-pen">{percent}%</div>}
         <div className="grid3 g12 mb32">
           {lines.map(l => (
             <div key={l.label}>
@@ -94,11 +141,29 @@ export function Summary({
             </div>
           ))}
         </div>
-        <div className="row g8" style={{ justifyContent: 'center' }}>
+        <div className="row g8 wrap-flex" style={{ justifyContent: 'center' }}>
           <button className="btn btn-lg" onClick={() => navigate(`/set/${setId}`)}>Back to set</button>
-          {onAgain && <button className="btn btn-accent btn-lg" onClick={onAgain}>{againLabel}</button>}
+          {onAgain && <button className={missed.length ? 'btn btn-lg' : 'btn btn-accent btn-lg'} onClick={onAgain}>{againLabel}</button>}
+          {missed.length > 0 && (
+            <button className="btn btn-accent btn-lg" onClick={onDrill ?? (() => navigate(drillPath(setId, missed)))}>
+              Drill {missed.length === 1 ? 'the one' : `the ${missed.length}`} you missed
+            </button>
+          )}
         </div>
       </div>
+      {missed.length > 0 && (
+        <section className="got-away">
+          <h2 className="h2 mb16">Cards that got away</h2>
+          <div className="got-away-grid">
+            {missed.map(c => (
+              <div key={c.id} className="paper-card">
+                <div className="fw6 card-side-text">{c.term}</div>
+                <div className="fs14 card-side-text">{c.def}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }

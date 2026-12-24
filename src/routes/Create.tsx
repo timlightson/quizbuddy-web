@@ -8,6 +8,7 @@ import {
   recipeById, resolveConfig, runNoteTool, studioTurn, toolById,
   type DraftCard, type RecipeId, type StudioTurn, type ToolId,
 } from '../lib/ai'
+import ConnectAi from '../components/ConnectAi'
 import { providerById } from '../lib/providers'
 import { parsePairs, detectOptions, pairsFromFile, COL_SEP_CHAR, type ParseOptions } from '../lib/import'
 import { renderMd } from '../lib/md'
@@ -64,7 +65,7 @@ export default function Create() {
   const provider = providerById(settings.aiProvider)
 
   const [tab, setTab] = useState<Tab>('cards')
-  const [recipe, setRecipe] = useState<RecipeId | 'own'>('flashcards')
+  const [recipe, setRecipe] = useState<RecipeId | 'own'>(ai ? 'flashcards' : 'own')
   const [sources, setSources] = useState<Source[]>([])
   const [pasted, setPasted] = useState('')
   const [typed, setTyped] = useState('')
@@ -123,9 +124,7 @@ export default function Create() {
     const o = opts ?? detectOptions(text)
     setImportOpts(o)
     const cards = parsePairs(text, o)
-    if (!cards.length) { toast('No pairs found — try a different separator'); return }
     setDraftList(cards.map(c => ({ term: c.term, def: c.def, hint: '' })))
-    toast(`Found ${plural(cards.length, 'card')}`)
   }
 
   const ingestPairsFile = async (file: File) => {
@@ -212,7 +211,8 @@ export default function Create() {
     <div className="card card-pad">
       <div className="h3 mb12">Your material</div>
       <div
-        className="drop" data-over={over}
+        className="drop" data-over={over} role="button" tabIndex={0}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileRef.current?.click() } }}
         onClick={() => fileRef.current?.click()}
         onDragOver={e => { e.preventDefault(); setOver(true) }}
         onDragLeave={() => setOver(false)}
@@ -258,18 +258,7 @@ export default function Create() {
         typed years ago, or nothing but a topic in your head — there's a way in here.
       </div>
 
-      {!ai && (
-        <div className="card card-pad mb20 row-between wrap-flex" style={{ borderColor: 'var(--amber-line)' }}>
-          <div>
-            <div className="h3">No AI provider connected</div>
-            <div className="hint mt4">
-              Importing your own terms and definitions works right now. For everything else,
-              connect any provider — Anthropic, OpenAI, Gemini, OpenRouter, or a local model.
-            </div>
-          </div>
-          <button className="btn btn-accent btn-sm" onClick={() => navigate('/settings')}>Connect one</button>
-        </div>
-      )}
+      {!ai && <ConnectAi onConnected={() => { if (!typed.trim()) setRecipe('flashcards') }} />}
 
       <div className="tabs">
         <button className="tab" data-on={tab === 'cards'} onClick={() => setTab('cards')}>Make cards</button>
@@ -277,7 +266,7 @@ export default function Create() {
         <button className="tab" data-on={tab === 'ask'} onClick={() => setTab('ask')}>Ask your notes</button>
       </div>
 
-      <div className="studio">
+      <div className="studio" data-sources={tab !== 'cards' || needsSources}>
         <div className="col g16">
           {/* ---------------- make cards ---------------- */}
           {tab === 'cards' && (
@@ -311,7 +300,7 @@ export default function Create() {
               </div>
 
               {isOwn ? (
-                <div className="card card-pad">
+                <div className="card card-pad" style={ai ? undefined : { order: -1 }}>
                   <div className="h3 mb4">Your terms and definitions</div>
                   <div className="hint mb12">
                     One card per line. The separator is detected automatically — tab, comma, dash,
@@ -332,8 +321,11 @@ export default function Create() {
                     className="textarea mono" style={{ minHeight: 200 }}
                     placeholder={'Mitochondrion\tProduces ATP through cellular respiration\nRibosome\tSite of protein synthesis'}
                     value={typed}
-                    onChange={e => { setTyped(e.target.value); if (e.target.value.trim()) parseOwn(e.target.value) }}
+                    onChange={e => { setTyped(e.target.value); parseOwn(e.target.value) }}
                   />
+                  {typed.trim() && !drafts.length && (
+                    <div className="hint mt8">No pairs yet. Put something between each term and its definition, like a tab, colon or dash.</div>
+                  )}
                   {importOpts && typed.trim() && (
                     <div className="row g8 mt12 wrap-flex">
                       <span className="hint" style={{ alignSelf: 'center' }}>Split on:</span>
@@ -389,7 +381,7 @@ export default function Create() {
                     {busy ? <><Spinner /> Working…</> : <><ISpark size={16} /> Build my cards</>}
                   </button>
                   {needsSources && !allSources().length && (
-                    <div className="hint ta-c mt8">Add a file or paste notes on the right first.</div>
+                    <div className="hint ta-c mt8">Add a file or paste notes first.</div>
                   )}
                 </div>
               ) : (

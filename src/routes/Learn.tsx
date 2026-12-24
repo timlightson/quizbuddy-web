@@ -2,18 +2,18 @@ import CardPicture from '../components/CardPicture'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Card } from '../lib/types'
-import { studyOrder, gradeAnswer, masteryOf, MASTERY_LABEL } from '../lib/srs'
+import { asksForTerm, studyOrder, gradeAnswer, masteryOf, MASTERY_LABEL } from '../lib/srs'
 import { cardSides, choiceOptions } from '../lib/practice'
 import { pct, plural } from '../lib/utils'
 import { speak } from '../lib/tts'
 import { sfx } from '../lib/sound'
 import { explainMiss, hasAi, resolveConfig, AIError } from '../lib/ai'
 import { navigate, Empty, Spinner } from '../components/ui'
-import { StudyHead, Summary, useSessionLog, useCardPool, useStudyQueue } from '../components/study'
+import { StudyHead, Summary, useChoiceKeys, useSessionLog, useCardPool, useStudyQueue } from '../components/study'
 import { IBrain, ISpeaker, ISpark, ICheck, IX } from '../components/Icons'
 
 type Kind = 'choice' | 'written'
-interface Q { card: Card; kind: Kind; options: string[]; prompt: string; answer: string }
+interface Q { card: Card; kind: Kind; options: string[]; prompt: string; answer: string; flip: boolean }
 
 /** Cards the user barely knows get recognition; known cards get recall. */
 function kindFor(c: Card): Kind {
@@ -21,24 +21,34 @@ function kindFor(c: Card): Kind {
 }
 
 function buildQ(card: Card, pool: Card[], reverse: boolean): Q {
-  const sides = cardSides(card, reverse)
   const options = reverse || kindFor(card) === 'choice' ? choiceOptions(card, pool, reverse) : []
   const kind = options.length >= (reverse ? 2 : 3) ? 'choice' : 'written'
-  return {card, kind, options, ...sides}
+  const flip = reverse || (kind === 'written' && asksForTerm(card.def))
+  return {card, kind, options, flip, ...cardSides(card, flip)}
 }
 
 export default function Learn({ id }: { id: string }) {
   const set = useStore(s => s.sets.find(x => x.id === id))
   const settings = useStore(s => s.settings)
   const review = useStore(s => s.review)
+  // A miss is held until you move on, so "I was right" can take it back.
+  const pendingWrong = useRef<(() => void) | null>(null)
+  useEffect(() => () => pendingWrong.current?.(), [])
   const record = useSessionLog()
 
   const [reverse, setReverse] = useState(false)
   const [nonce, setNonce] = useState(0)
   const pool = useCardPool(set?.cards, nonce)
 
-  const initial = useMemo(() => studyOrder(pool), [pool])
-  const { cards: queue, shuffleFrom } = useStudyQueue(initial)
+  // "Drill what I missed" narrows the round; choices still draw on the whole set.
+  const [only, setOnly] = useState<string[] | null>(() =>
+    new URLSearchParams(location.hash.split('?')[1] ?? '').get('only')?.split(',') ?? null)
+  const [missed, setMissed] = useState<Card[]>([])
+  const initial = useMemo(() => {
+    const picked = only ? pool.filter(c => only.includes(c.id)) : pool
+    return studyOrder(picked.length ? picked : pool)
+  }, [pool, only])
+  const { cards: queue, edit, shuffleFrom } = useStudyQueue(initial)
   const [index, setIndex] = useState(0)
   const [right, setRight] = useState(0)
   const [asked, setAsked] = useState(0)
@@ -55,6 +65,8 @@ export default function Learn({ id }: { id: string }) {
   useEffect(() => {
     if (q?.kind === 'written' && !verdict) inputRef.current?.focus()
   }, [q, verdict])
+
+  useChoiceKeys(q?.options ?? [], opt => pick(opt), q?.kind === 'choice' && !verdict)
 
   if (!set) {
     return <div className="wrap"><Empty icon={<IBrain size={22} />} title="Set not found" body=""
@@ -75,18 +87,34 @@ export default function Learn({ id }: { id: string }) {
     setVerdict(v)
     setAsked(n => n + 1)
     const ok = v !== 'wrong'
-    record(ok)
     if (ok) {
+      record(true)
       setRight(n => n + 1)
       if (settings.soundEnabled) sfx.right()
       review(set.id, card.id, v === 'correct' ? 'good' : 'hard')
     } else {
       if (settings.soundEnabled) sfx.wrong()
-      review(set.id, card.id, 'again')
+      setMissed(m => m.some(c => c.id === card.id) ? m : [...m, card])
+      pendingWrong.current = () => { record(false); review(set.id, card.id, 'again') }
     }
   }
 
+  const override = () => {
+    if (!q || !pendingWrong.current) return
+    pendingWrong.current = null
+    setMissed(m => m.filter(c => c.id !== q.card.id))
+    setVerdict('correct'); setRight(n => n + 1)
+    record(true)
+    review(set.id, q.card.id, 'good')
+  }
+
   const next = () => {
+    pendingWrong.current?.()
+    pendingWrong.current = null
+    // A miss comes back a few cards later, until it's answered right once.
+    if (verdict === 'wrong' && q) {
+      edit(cards => [...cards.slice(0, index + 4), q.card, ...cards.slice(index + 4)])
+    }
     setVerdict(null); setTyped(''); setPicked(null); setCoach('')
     setIndex(n => n + 1)
   }
@@ -102,13 +130,19 @@ export default function Learn({ id }: { id: string }) {
     settle(opt === q.answer ? 'correct' : 'wrong', q.card)
   }
 
+  const restart = (ids: string[] | null) => {
+    setOnly(ids); setNonce(n => n + 1)
+    setIndex(0); setRight(0); setAsked(0); setMissed([])
+    setVerdict(null); setTyped(''); setPicked(null); setCoach('')
+  }
+
   const askCoach = async () => {
     if (!q) return
     setCoaching(true)
     try {
       setCoach(await explainMiss(resolveConfig(settings), q.prompt, q.answer, typed || picked || ''))
     } catch (e) {
-      setCoach(e instanceof AIError ? e.message : 'Could not reach Claude.')
+      setCoach(e instanceof AIError ? e.message : 'Could not reach your AI provider.')
     } finally {
       setCoaching(false)
     }
@@ -121,18 +155,16 @@ export default function Learn({ id }: { id: string }) {
         <div className="study-body">
           <Summary
             title="Round complete"
+            percent={pct(right, asked)}
+            missed={missed}
+            onDrill={() => restart(missed.map(c => c.id))}
             lines={[
               { label: 'Correct', value: right },
-              { label: 'Accuracy', value: `${pct(right, asked)}%`,
-                tone: pct(right, asked) >= 80 ? 'var(--green)' : undefined },
+              { label: 'Got away', value: missed.length },
               { label: 'Questions asked', value: asked },
             ]}
             setId={set.id}
-            onAgain={() => {
-              setNonce(n => n + 1)
-              setIndex(0); setRight(0); setAsked(0)
-              setVerdict(null); setTyped(''); setPicked(null); setCoach('')
-            }}
+            onAgain={() => restart(null)}
             againLabel="Another round"
           />
         </div>
@@ -143,7 +175,7 @@ export default function Learn({ id }: { id: string }) {
   return (
     <div className="study-shell">
       <StudyHead
-        title={set.title} subtitle="Learn"
+        title={set.title} subtitle={only ? 'Learn · just the ones you missed' : 'Learn'}
         value={asked} max={queue.length} setId={set.id}
         onShuffle={() => shuffleFrom(index === 0 && !verdict && !typed ? 0 : index + 1)}
         right={<span className="badge">{MASTERY_LABEL[masteryOf(q.card)]}</span>}
@@ -152,7 +184,7 @@ export default function Learn({ id }: { id: string }) {
       <div className="study-body">
         <div className="study-center">
           <div className="row-between wrap-flex g8 mb12">
-            <div className="eyebrow">{q.kind === 'choice' ? 'Pick' : 'Type'} the {reverse ? 'term' : 'definition'}</div>
+            <div className="eyebrow">{q.kind === 'choice' ? 'Pick' : 'Type'} the {q.flip ? 'term' : 'definition'}</div>
             <label className="row g8 fs13">
               <span>Answer with</span>
               <select className="select" value={reverse ? 'term' : 'definition'} disabled={!!verdict}
@@ -164,19 +196,19 @@ export default function Learn({ id }: { id: string }) {
           </div>
           {reverse && q.kind === 'written' && <p className="hint mb8">This card needs more distinct terms for choices. Type the term to practice it.</p>}
 
-          <div className="card card-pad mb24" style={{ padding: '28px 26px' }}>
+          <div className="paper-card prompt-card mb24">
             <div className="row-between">
               <div className="display card-side-text" style={{ fontSize: 'clamp(22px, 3vw, 30px)' }}>
                 {q.prompt}
               </div>
               {settings.ttsEnabled && (
                 <button className="btn btn-ghost btn-icon" aria-label="Speak"
-                        onClick={() => speak(q.prompt, reverse ? set.defLang : set.termLang, settings.ttsRate)}>
+                        onClick={() => speak(q.prompt, q.flip ? set.defLang : set.termLang, settings.ttsRate)}>
                   <ISpeaker size={16} />
                 </button>
               )}
             </div>
-            <CardPicture image={reverse ? q.card.defImage : q.card.termImage} label={reverse ? 'Definition image' : 'Term image'}/>
+            <CardPicture image={q.flip ? q.card.defImage : q.card.termImage} label={q.flip ? 'Definition image' : 'Term image'}/>
             {q.card.hint && <div className="hint mt8">Hint: {q.card.hint}</div>}
           </div>
 
@@ -202,7 +234,7 @@ export default function Learn({ id }: { id: string }) {
             <div>
               <input
                 ref={inputRef} className="input input-lg"
-                placeholder={reverse ? 'Type the term…' : 'Type what it means…'} value={typed}
+                placeholder={q.flip ? 'Type the term…' : 'Type what it means…'} value={typed}
                 disabled={!!verdict}
                 onChange={e => setTyped(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') verdict ? next() : submitWritten() }}
@@ -223,7 +255,7 @@ export default function Learn({ id }: { id: string }) {
 
           {verdict && (
             <div className="mt24 fade-in">
-              <div className="card card-pad" style={{
+              <div className="card card-pad verdict" data-v={verdict} style={{
                 borderColor: verdict === 'wrong' ? 'var(--red-line)' : 'var(--green-line)',
                 background: verdict === 'wrong' ? 'var(--red-soft)' : 'var(--green-soft)',
               }}>
@@ -243,9 +275,9 @@ export default function Learn({ id }: { id: string }) {
                     <span className="muted">Answer: </span>{q.answer}
                   </div>
                 )}
-                <CardPicture image={reverse ? q.card.termImage : q.card.defImage} label={reverse ? 'Term image' : 'Definition image'}/>
+                <CardPicture image={q.flip ? q.card.termImage : q.card.defImage} label={q.flip ? 'Term image' : 'Definition image'}/>
                 {verdict === 'wrong' && (
-                  <div className="hint mt8">This card gets priority in future practice.</div>
+                  <div className="hint mt8">You'll see this one again in a few cards.</div>
                 )}
               </div>
 
@@ -261,9 +293,12 @@ export default function Learn({ id }: { id: string }) {
                 </div>
               )}
 
-              <button className="btn btn-primary btn-lg btn-block mt16" onClick={next} autoFocus>
-                Continue
-              </button>
+              <div className="row g8 mt16">
+                <button className="btn btn-primary btn-lg grow" onClick={next} autoFocus>Continue</button>
+                {verdict === 'wrong' && q.kind === 'written' && typed.trim() && (
+                  <button className="btn btn-lg" onClick={override}>I was right</button>
+                )}
+              </div>
             </div>
           )}
 

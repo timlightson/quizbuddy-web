@@ -1,7 +1,8 @@
 import CardPicture from '../components/CardPicture'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
-import { buildQueue, gradeAnswer, studyOrder } from '../lib/srs'
+import type { Card } from '../lib/types'
+import { asksForTerm, buildQueue, gradeAnswer, studyOrder } from '../lib/srs'
 import { pct, plural } from '../lib/utils'
 import { speak } from '../lib/tts'
 import { sfx } from '../lib/sound'
@@ -23,10 +24,13 @@ export default function Write({ id }: { id: string }) {
   const [verdict, setVerdict] = useState<'correct' | 'close' | 'wrong' | null>(null)
   const [right, setRight] = useState(0)
   const [nonce, setNonce] = useState(0)
-  const [askDef, setAskDef] = useState(false)
+  const [missed, setMissed] = useState<Card[]>([])
   const inputRef = useRef<HTMLInputElement>(null)
 
   const pool = useCardPool(set?.cards, nonce)
+
+  // Mostly long definitions? Start by asking for the term instead.
+  const [askDef, setAskDef] = useState(() => pool.filter(c => asksForTerm(c.def)).length > pool.length / 2)
 
   const initial = useMemo(() => {
     if (scope === 'all') return studyOrder(pool)
@@ -63,6 +67,7 @@ export default function Write({ id }: { id: string }) {
       setRight(n => n + 1)
       review(set.id, card.id, v === 'correct' ? 'good' : 'hard')
     } else {
+      setMissed(m => [...m, card])
       pendingWrong.current = () => {
         record(false)
         review(set.id, card.id, 'again')
@@ -77,6 +82,7 @@ export default function Write({ id }: { id: string }) {
     if (!card || !pendingWrong.current) return
     pendingWrong.current = null
     record(true)
+    setMissed(m => m.filter(c => c.id !== card.id))
     setVerdict('correct')
     setRight(n => n + 1)
     review(set.id, card.id, 'good')
@@ -88,7 +94,7 @@ export default function Write({ id }: { id: string }) {
     setVerdict(null); setTyped('')
   }
   const next = () => { clearFeedback(); setI(v => v + 1) }
-  const restart = () => { clearFeedback(); setI(0); setRight(0); setNonce(n => n + 1) }
+  const restart = () => { clearFeedback(); setI(0); setRight(0); setMissed([]); setNonce(n => n + 1) }
 
   if (i >= queue.length) {
     return (
@@ -96,11 +102,12 @@ export default function Write({ id }: { id: string }) {
         <StudyHead title={set.title} subtitle="Write" value={queue.length} max={queue.length} setId={set.id} />
         <div className="study-body">
           <Summary
+            percent={pct(right, queue.length)}
+            missed={missed}
             title={pct(right, queue.length) >= 80 ? 'Strong round' : 'Round finished'}
             lines={[
               { label: 'Correct', value: `${right} / ${queue.length}` },
-              { label: 'Accuracy', value: `${pct(right, queue.length)}%`,
-                tone: pct(right, queue.length) >= 80 ? 'var(--green)' : 'var(--amber)' },
+              { label: 'Got away', value: missed.length },
               { label: 'Grading', value: settings.grading },
             ]}
             setId={set.id}
@@ -126,7 +133,7 @@ export default function Write({ id }: { id: string }) {
           </div>
 
           <div className="eyebrow mb12">{askDef ? 'Definition' : 'Term'}</div>
-          <div className="card card-pad mb24" style={{ padding: '30px 26px' }}>
+          <div className="paper-card prompt-card mb24">
             <div className="row-between">
               <div className="display card-side-text" style={{ fontSize: 'clamp(20px, 2.8vw, 28px)' }}>{prompt}</div>
               {settings.ttsEnabled && (
@@ -157,7 +164,7 @@ export default function Write({ id }: { id: string }) {
             </div>
           ) : (
             <div className="mt16 fade-in">
-              <div className="card card-pad" style={{
+              <div className="card card-pad verdict" data-v={verdict} style={{
                 borderColor: verdict === 'wrong' ? 'var(--red-line)' : 'var(--green-line)',
                 background: verdict === 'wrong' ? 'var(--red-soft)' : 'var(--green-soft)',
               }}>

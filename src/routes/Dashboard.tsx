@@ -1,9 +1,9 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { dueCount, masteryOf, newCount } from '../lib/srs'
 import { dayKey, plural, pct, relTime } from '../lib/utils'
 import { gradient, initials } from '../lib/gradients'
-import { navigate, Bar, MasteryBar, Empty } from '../components/ui'
+import { navigate, Bar, Chip, MasteryBar, Empty, Modal } from '../components/ui'
 import {
   ICards, IPlus, IFlame, IBolt, IClock, IUpload, ISpark, IList, IGame, ITarget, IChevR,
 } from '../components/Icons'
@@ -31,6 +31,41 @@ const ACTIONS = [
     desc: 'Match, Meteor, or Quiz Rush — all count toward your schedule.', cta: 'Play', to: 'game',
   },
 ]
+
+const GAMES = [
+  { key: 'match', name: 'Match', min: 3 },
+  { key: 'meteor', name: 'Meteor', min: 2 },
+  { key: 'rush', name: 'Quiz Rush', min: 4 },
+]
+
+/** Which deck? Only offers the ones the mode can actually run. */
+function DeckPicker({ kind, onClose }: { kind: 'test' | 'game'; onClose: () => void }) {
+  const sets = useStore(s => s.sets)
+  const [game, setGame] = useState(GAMES[0])
+  const min = kind === 'test' ? 2 : game.min
+  const ready = sets.filter(s => s.cards.filter(c => c.term.trim() && c.def.trim()).length >= min)
+  const mode = kind === 'test' ? 'test' : game.key
+  return (
+    <Modal title={kind === 'test' ? 'Test yourself on…' : 'Pick a game and a deck'} onClose={onClose}>
+      {kind === 'game' && (
+        <div className="row g8 mb20 wrap-flex">
+          {GAMES.map(g => <Chip key={g.key} on={game.key === g.key} onClick={() => setGame(g)}>{g.name}</Chip>)}
+        </div>
+      )}
+      <div className="pick-grid">
+        {ready.map(s => (
+          <button key={s.id} className="pick-deck" style={{ background: gradient(s.id) }}
+                  onClick={() => navigate(`/study/${mode}/${s.id}`)}>
+            <span className="cover-mark" aria-hidden="true">{initials(s.title)}</span>
+            <b>{s.title}</b>
+            <span>{plural(s.cards.length, 'card')}</span>
+          </button>
+        ))}
+      </div>
+      {!ready.length && <p className="hint">You need a set with at least {min} finished cards first.</p>}
+    </Modal>
+  )
+}
 
 function SetCard({ id }: { id: string }) {
   const set = useStore(s => s.sets.find(x => x.id === id))!
@@ -96,14 +131,11 @@ export default function Dashboard() {
   const greeting = hour < 5 ? 'Still up' : hour < 12 ? 'Good morning'
     : hour < 18 ? 'Good afternoon' : 'Good evening'
 
+  const [picking, setPicking] = useState<'test' | 'game' | null>(null)
+
   const act = (to: string) => {
     if (to === 'new') { navigate(`/set/${createSet()}/edit`); return }
-    if (to === 'test' || to === 'game') {
-      const first = dueSets[0]?.set ?? sets[0]
-      if (!first) { navigate(`/set/${createSet()}/edit`); return }
-      navigate(to === 'test' ? `/study/test/${first.id}` : `/study/match/${first.id}`)
-      return
-    }
+    if (to === 'test' || to === 'game') { setPicking(to); return }
     navigate(to)
   }
 
@@ -136,6 +168,7 @@ export default function Dashboard() {
 
   return (
     <div className="wrap wrap-wide">
+      {picking && <DeckPicker kind={picking} onClose={() => setPicking(null)} />}
       <div className="h1 mb4 greet">
         {greeting.split(' ').slice(0, -1).join(' ')}{' '}
         <span className="hl">{greeting.split(' ').slice(-1)[0]}.</span>

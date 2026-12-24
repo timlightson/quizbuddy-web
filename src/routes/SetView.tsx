@@ -18,7 +18,7 @@ import {
 const MODES = [
   { key: 'cards',  name: 'Flashcards', icon: ICards, sub: 'Flip and self-grade',  color: '#7c6cf0' },
   { key: 'anki',   name: 'Anki Study', icon: ITarget, sub: 'Spaced review',      color: '#06b6d4' },
-  { key: 'learn',  name: 'Learn',      icon: IBrain, sub: 'One pass per card',   color: '#2fe0b0' },
+  { key: 'learn',  name: 'Learn',      icon: IBrain, sub: 'Misses come back until they stick',   color: '#2fe0b0' },
   { key: 'test',   name: 'Test',       icon: IList,  sub: 'Generated exam',       color: '#4aa8ff' },
   { key: 'write',  name: 'Write',      icon: IPen,   sub: 'Type the answer',      color: '#f472b6' },
   { key: 'match',  name: 'Match',      icon: ILayers, sub: 'Beat the clock',      color: '#ffb020' },
@@ -244,7 +244,7 @@ export default function SetView({ id }: { id: string }) {
       </div>
 
       <div className="row g8 mt32 wrap-flex">
-        <button className="btn btn-sm" onClick={() => navigate('/create')}>
+        <button className="btn btn-sm" onClick={() => navigate(`/create?set=${set.id}`)}>
           <ISpark size={14} /> Add cards with AI
         </button>
         <button className="btn btn-sm" onClick={() => {

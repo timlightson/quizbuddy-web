@@ -12,7 +12,7 @@ export function useRoute(): [string[], (to: string) => void] {
     return () => window.removeEventListener('hashchange', on)
   }, [])
   const go = (to: string) => { window.location.hash = to }
-  return [hash.split('/').filter(Boolean), go]
+  return [hash.split('?')[0].split('/').filter(Boolean), go]
 }
 
 export const navigate = (to: string) => { window.location.hash = to }
@@ -58,22 +58,30 @@ export function Modal({
 
 /* ---------- Toast ---------- */
 
-let pushToast: ((msg: string) => void) | null = null
-export const toast = (msg: string) => pushToast?.(msg)
+interface ToastAction { label: string; run: () => void }
+let pushToast: ((msg: string, action?: ToastAction) => void) | null = null
+export const toast = (msg: string, action?: ToastAction) => pushToast?.(msg, action)
 
 export function ToastHost() {
-  const [items, setItems] = useState<{ id: number; msg: string }[]>([])
+  const [items, setItems] = useState<{ id: number; msg: string; action?: ToastAction }[]>([])
   useEffect(() => {
-    pushToast = (msg: string) => {
+    pushToast = (msg, action) => {
       const id = Date.now() + Math.random()
-      setItems(v => [...v, { id, msg }])
-      setTimeout(() => setItems(v => v.filter(x => x.id !== id)), 2600)
+      setItems(v => [...v, { id, msg, action }])
+      setTimeout(() => setItems(v => v.filter(x => x.id !== id)), action ? 7000 : 2600)
     }
     return () => { pushToast = null }
   }, [])
   return (
     <div className="toast-host" aria-live="polite">
-      {items.map(t => <div key={t.id} className="toast">{t.msg}</div>)}
+      {items.map(t => (
+        <div key={t.id} className="toast">
+          {t.msg}
+          {t.action && <button className="toast-action" onClick={() => {
+            t.action?.run(); setItems(v => v.filter(x => x.id !== t.id))
+          }}>{t.action.label}</button>}
+        </div>
+      ))}
     </div>
   )
 }

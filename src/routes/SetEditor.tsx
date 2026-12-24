@@ -125,6 +125,17 @@ export default function SetEditor({ id }: { id: string }) {
   const deleteSet = useStore(s => s.deleteSet)
   const { confirm, dialog } = useConfirm()
 
+  // Opening "New set" and walking away shouldn't leave an empty set behind.
+  useEffect(() => () => {
+    setTimeout(() => {
+      if (location.hash.includes(id)) return
+      const s = useStore.getState().sets.find(x => x.id === id)
+      const untouched = s && ['', 'Untitled set'].includes(s.title.trim()) && !s.description.trim() && !s.subject.trim() &&
+        !s.sections?.length && s.cards.every(c => !hasCardSide(c, 'term') && !hasCardSide(c, 'def') && !c.hint)
+      if (untouched) deleteSet(id)
+    })
+  }, [id, deleteSet])
+
   const [showImport, setShowImport] = useState(false)
   const [defining, setDefining] = useState(false)
 
@@ -248,7 +259,15 @@ export default function SetEditor({ id }: { id: string }) {
                 <IUp size={14} />
               </button>
               <button className="btn btn-ghost btn-icon btn-sm" title="Delete card"
-                      onClick={() => removeCard(set.id, c.id)}>
+                      onClick={() => {
+                        removeCard(set.id, c.id)
+                        toast('Card deleted', { label: 'Undo', run: () => {
+                          const now = useStore.getState().sets.find(s => s.id === set.id)?.cards
+                          if (now && !now.some(x => x.id === c.id)) {
+                            updateSet(set.id, { cards: [...now.slice(0, i), c, ...now.slice(i)] })
+                          }
+                        } })
+                      }}>
                 <ITrash size={14} />
               </button>
             </div>

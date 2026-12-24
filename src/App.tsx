@@ -187,10 +187,10 @@ function Sidebar({ open, close }: { open: boolean; close: () => void }) {
 
   return (
     <aside className="side" data-open={open}>
-      <div className="side-brand" onClick={() => goTo('/')}>
-        <div className="side-logo">Q</div>
-        <div className="side-word">QuizBuddy</div>
-      </div>
+      <button className="side-brand" onClick={() => goTo('/')} aria-label="QuizBuddy home">
+        <span className="side-logo">Q</span>
+        <span className="side-word">QuizBuddy</span>
+      </button>
 
       <div className="side-label">Main</div>
       <button className="side-item" data-on={at('')} onClick={() => goTo('/')}>

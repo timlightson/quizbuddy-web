@@ -184,6 +184,7 @@ function FlashcardsRound({set, anki, sections, picker}: {
           {picker}
           <Summary
             title="Deck finished"
+            sticker="deck done ✓"
             lines={[
               { label: 'Cards seen', value: queue.length },
               { label: 'Graded', value: graded },

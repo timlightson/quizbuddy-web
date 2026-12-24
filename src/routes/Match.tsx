@@ -152,6 +152,8 @@ export default function Match({ id }: { id: string }) {
         <StudyHead title={set.title} subtitle="Match" value={pairs} max={pairs} setId={set.id} />
         <div className="study-body">
           <Summary
+            sticker={best !== null && total <= best ? 'new best!' : undefined}
+            missed={pool.filter(c => missedCards.current.has(c.id))}
             title={best !== null && total <= best ? 'New best time' : 'Board cleared'}
             lines={[
               { label: 'Time', value: fmtClock(elapsed) },
@@ -192,7 +194,7 @@ export default function Match({ id }: { id: string }) {
           <div className="match-grid">
             {tiles.map(t => (
               <div key={t.key} className="match-item" data-state={states[t.key] ?? 'idle'}>
-                <button className="match-tile card-side-text"
+                <button className="match-tile card-side-text" data-side={t.side}
                         data-state={states[t.key] ?? 'idle'}
                         onClick={() => tap(t)}>
                   {t.text}

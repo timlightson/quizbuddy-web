@@ -2,10 +2,11 @@ import CardPicture from '../components/CardPicture'
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Card } from '../lib/types'
-import { gradeAnswer, studyOrder } from '../lib/srs'
+import { asksForTerm, gradeAnswer, studyOrder } from '../lib/srs'
+import { newProgress } from '../lib/factory'
 import { sample, shuffle, pct, plural, fmtDuration } from '../lib/utils'
 import { navigate, Empty, Chip, Modal } from '../components/ui'
-import { StudyHead, useSessionLog } from '../components/study'
+import { StudyHead, Summary, useSessionLog } from '../components/study'
 import { IList, ICheck, IX } from '../components/Icons'
 
 type QType = 'choice' | 'truefalse' | 'written' | 'match'
@@ -60,11 +61,15 @@ function build(pool: Card[], count: number, types: QType[], shuffled: boolean): 
   return shuffled ? shuffle(out) : out
 }
 
+/** A sentence-long definition is the prompt, not something to retype exactly. */
+const writtenSides = (c: Card) => asksForTerm(c.def)
+  ? { prompt: c.def, answer: c.term } : { prompt: c.term, answer: c.def }
+
 function isRight(q: Question, a: Answer, mode: 'strict' | 'normal' | 'lenient'): boolean {
   if (a === null) return false
   if (q.type === 'choice') return a === q.card.def
   if (q.type === 'truefalse') return a === String(q.isTrue)
-  if (q.type === 'written') return gradeAnswer(a as string, q.card.def, mode) !== 'wrong'
+  if (q.type === 'written') return gradeAnswer(a as string, writtenSides(q.card).answer, mode) !== 'wrong'
   const map = a as Record<string, string>
   return q.cards.every(c => map[c.id] === c.def)
 }
@@ -74,6 +79,7 @@ export default function TestMode({ id }: { id: string }) {
   const settings = useStore(s => s.settings)
   const addTest = useStore(s => s.addTest)
   const review = useStore(s => s.review)
+  const updateCard = useStore(s => s.updateCard)
   const record = useSessionLog()
 
   const pool = useMemo(
@@ -90,7 +96,8 @@ export default function TestMode({ id }: { id: string }) {
   const [graded, setGraded] = useState(false)
   const [began, setBegan] = useState(0)
   const [took, setTook] = useState(0)
-  const [review0, setReview0] = useState(false)
+  /** Written answers the student marked right themselves. */
+  const [claimed, setClaimed] = useState<number[]>([])
 
   if (!set) {
     return <div className="wrap"><Empty icon={<IList size={22} />} title="Set not found" body=""
@@ -107,6 +114,7 @@ export default function TestMode({ id }: { id: string }) {
     setQs(built)
     setAnswers(built.map(q => (q.type === 'match' ? {} : null)))
     setGraded(false)
+    setClaimed([])
     setSetup(false)
     setBegan(Date.now())
   }
@@ -136,10 +144,31 @@ export default function TestMode({ id }: { id: string }) {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  const right = (q: Question, n: number) => claimed.includes(n) || isRight(q, answers[n], settings.grading)
+
+  const claim = (n: number) => {
+    const q = qs[n]
+    if (q.type === 'match' || claimed.includes(n)) return
+    setClaimed(c => [...c, n])
+    // The latest result is this test's: correct its score to match.
+    useStore.setState(st => {
+      const at = st.tests.reduce((best, t, k) => t.setId === set.id && (best < 0 || t.at > st.tests[best].at) ? k : best, -1)
+      return { tests: st.tests.map((t, k) => k === at ? { ...t, score: t.score + 1 } : t) }
+    })
+    const missedElsewhere = qs.some((o, k) => k !== n && !right(o, k) &&
+      (o.type === 'match' ? o.cards : [o.card]).some(c => c.id === q.card.id))
+    if (missedElsewhere) return
+    // Put the schedule back to before the test, then count it as right.
+    const before = { lastResult: undefined, recovery: 0, ...newProgress() } as Record<string, unknown>
+    for (const key of Object.keys(before)) before[key] = q.card[key as keyof Card]
+    updateCard(set.id, q.card.id, before as Partial<Card>)
+    review(set.id, q.card.id, 'good')
+  }
+
   const setAnswer = (n: number, v: Answer) =>
     setAnswers(a => a.map((x, k) => (k === n ? v : x)))
 
-  const score = graded ? qs.filter((q, n) => isRight(q, answers[n], settings.grading)).length : 0
+  const score = graded ? qs.filter(right).length : 0
   const answered = answers.filter((a, n) =>
     qs[n]?.type === 'match'
       ? Object.keys((a as Record<string, string>) ?? {}).length === (qs[n] as Matching).cards.length
@@ -192,7 +221,9 @@ export default function TestMode({ id }: { id: string }) {
     )
   }
 
-  const wrong = qs.filter((q, n) => !isRight(q, answers[n], settings.grading))
+  const missed = [...new Map(qs.flatMap((q, n) =>
+    q.type === 'match' ? q.cards.filter(c => (answers[n] as Record<string, string> | null)?.[c.id] !== c.def)
+      : right(q, n) ? [] : [q.card]).map(c => [c.id, c])).values()]
 
   return (
     <div className="study-shell">
@@ -205,61 +236,29 @@ export default function TestMode({ id }: { id: string }) {
       <div className="study-body">
         <div className="study-center">
           {graded && (
-            <div className="card card-pad mb32 ta-c rise-in" style={{ padding: 32 }}>
-              <div className="eyebrow mb8">Your score</div>
-              <div className="h1" style={{
-                fontSize: 52,
-                color: pct(score, qs.length) >= 80 ? 'var(--green)'
-                  : pct(score, qs.length) >= 60 ? 'var(--amber)' : 'var(--red)',
-              }}>
-                {pct(score, qs.length)}%
-              </div>
-              <div className="body-lg mt8">
-                {score} of {qs.length} correct · {fmtDuration(took)}
-              </div>
-              <div className="row g8 mt24" style={{ justifyContent: 'center' }}>
-                <button className="btn btn-lg" onClick={() => navigate(`/set/${set.id}`)}>Back to set</button>
-                {wrong.length > 0 && (
-                  <button className="btn btn-lg" onClick={() => setReview0(v => !v)}>
-                    {review0 ? 'Hide' : 'Review'} {plural(wrong.length, 'miss', 'es')}
-                  </button>
-                )}
-                <button className="btn btn-accent btn-lg" onClick={() => setSetup(true)}>New test</button>
-              </div>
-            </div>
-          )}
-
-          {graded && review0 && (
-            <div className="card card-pad mb32">
-              <div className="h3 mb12">What you missed</div>
-              <div className="col g12">
-                {wrong.map((q, n) => (
-                  <div key={n} className="fs14">
-                    {q.type === 'match' ? (
-                      <div>
-                        <div className="fw6 mb4">Matching set</div>
-                        {q.cards.map(c => (
-                          <div key={c.id} className="muted card-side-text">{c.term} → {c.def}</div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div>
-                        <div className="fw6">{q.card.term}</div>
-                        <div className="muted card-side-text">{q.card.def}</div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
+            <div className="mb32">
+              <Summary
+                title="Marked and handed back"
+                percent={pct(score, qs.length)}
+                missed={missed}
+                lines={[
+                  { label: 'Correct', value: `${score} / ${qs.length}` },
+                  { label: 'Time', value: fmtDuration(took) },
+                  { label: 'Got away', value: missed.length },
+                ]}
+                setId={set.id}
+                onAgain={() => setSetup(true)}
+                againLabel="New test"
+              />
             </div>
           )}
 
           <div className="col g16">
             {qs.map((q, n) => {
               const a = answers[n]
-              const ok = graded && isRight(q, a, settings.grading)
+              const ok = graded && right(q, n)
               return (
-                <div key={n} className="card card-pad" style={graded ? {
+                <div key={n} className="card card-pad exam-q" style={graded ? {
                   borderColor: ok ? 'var(--green-line)' : 'var(--red-line)',
                 } : undefined}>
                   <div className="row-between mb12">
@@ -330,14 +329,17 @@ export default function TestMode({ id }: { id: string }) {
 
                   {q.type === 'written' && (
                     <>
-                      <div className="h2 mb16 card-side-text">{q.card.term}</div>
+                      <div className="h2 mb16 card-side-text">{writtenSides(q.card).prompt}</div>
                       <input className="input input-lg" disabled={graded}
-                             placeholder="Your answer…"
+                             placeholder={asksForTerm(q.card.def) ? 'Which term is this?' : 'Your answer…'}
                              value={(a as string) ?? ''}
                              onChange={e => setAnswer(n, e.target.value)} />
                       {graded && !ok && (
                         <div className="hint mt8 card-side-text">
-                          <span className="muted">Expected: </span>{q.card.def}
+                          <span className="muted">Expected: </span>{writtenSides(q.card).answer}
+                          {(a as string)?.trim() && (
+                            <button className="btn btn-sm mt8" style={{ display: 'flex' }} onClick={() => claim(n)}>I was right</button>
+                          )}
                         </div>
                       )}
                     </>

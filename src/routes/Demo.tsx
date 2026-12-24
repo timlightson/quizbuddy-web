@@ -106,7 +106,7 @@ export default function Demo() {
           <div className="card card-pad">
             <div className="h3 mb8">This is a preview, not the real thing</div>
             <div className="hint mb16">
-              Add a set to your library to track progress and try all eight modes, including Anki Study.
+              Add a set to your library to track progress and try all 12 study modes, including Anki Study.
             </div>
             <div className="row g8 wrap-flex">
               <button className="btn btn-accent" onClick={addAll}>
