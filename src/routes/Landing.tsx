@@ -11,32 +11,32 @@ const REPO = 'https://github.com/timlightson/quizbuddy-web'
 
 const FEATURES = [
   {
-    icon: IUpload, color: 'linear-gradient(140deg,#7c6cf0,#4aa8ff)',
+    icon: IUpload,
     title: 'Upload anything',
     body: 'A lecture PDF, exported slides, a Word doc, or a photo of your handwritten notes. Files go to the model as-is, so diagrams, tables and scanned pages survive.',
   },
   {
-    icon: ISpark, color: 'linear-gradient(140deg,#2fe0b0,#4aa8ff)',
+    icon: ISpark,
     title: 'Talk your deck into shape',
     body: '"Make them harder." "Focus on chapter 4." "Add ten more." Every draft lands in an editable list — nothing saves until you approve it.',
   },
   {
-    icon: IBrain, color: 'linear-gradient(140deg,#fb923c,#ff6b6b)',
+    icon: IBrain,
     title: 'Real spaced repetition',
     body: 'An SM-2 scheduler decides when each card comes back, and escalates you from multiple choice to recall as a card gets stronger.',
   },
   {
-    icon: IGame, color: 'linear-gradient(140deg,#ffb020,#fb923c)',
+    icon: IGame,
     title: 'Games that actually count',
     body: 'Match, Meteor and Quiz Rush all feed the same scheduler, so messing around still moves your progress.',
   },
   {
-    icon: IList, color: 'linear-gradient(140deg,#f472b6,#7c6cf0)',
+    icon: IList,
     title: '12 study modes',
     body: 'Fill in missing details, build a Deep Study session, or play a study game. Use Mixed Review to practice across decks.',
   },
   {
-    icon: IChart, color: 'linear-gradient(140deg,#a3e635,#2fe0b0)',
+    icon: IChart,
     title: 'Progress worth reading',
     body: 'Mastery per card, a year-long activity heatmap, streaks, levels, and a leech list of the cards that keep slipping.',
   },
@@ -170,7 +170,7 @@ export default function Landing() {
           </h1>
           <p className="lp-sub">
             Upload your lecture notes — even a photo of your handwriting — and get a
-            deck back in seconds. Then study it with spaced repetition, one-pass Learn,
+            deck back in seconds. Then study it with spaced repetition, one‑pass Learn,
             or one of the study games.
           </p>
           <div className="row g10 mt24" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -199,7 +199,7 @@ export default function Landing() {
           <div className="lp-grid">
             {FEATURES.map(f => (
               <div key={f.title} className="lp-card">
-                <div className="lp-ic" style={{ background: f.color }}><f.icon size={20} /></div>
+                <div className="lp-ic"><f.icon size={20} /></div>
                 <h3>{f.title}</h3>
                 <p>{f.body}</p>
               </div>
@@ -271,8 +271,8 @@ export default function Landing() {
             <ITarget size={22} style={{ color: '#fff' }} />
           </div>
           <h2 style={{
-            fontSize: 'clamp(26px,4vw,40px)', fontWeight: 700,
-            letterSpacing: '-.03em', color: '#fff',
+            fontFamily: 'var(--display)', fontSize: 'clamp(26px,4vw,40px)', fontWeight: 700,
+            letterSpacing: '-.035em', color: '#fff', textWrap: 'balance',
           }}>
             Your test isn't going to study for itself.
           </h2>
