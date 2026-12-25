@@ -110,40 +110,38 @@ export default function SettingsPage() {
 
   return (
     <div className="wrap wrap-narrow">
-      <div className="h1 mb4">Settings</div>
+      <h1 className="h1 greet mb4">Your <span className="hl">setup</span></h1>
       <div className="body-lg mb32">
         Manage your library, study preferences and AI provider.
       </div>
 
       <AccountPanel />
-      <div className="eyebrow mb8">Appearance</div>
-      <div className="card card-pad mb24">
+      <h2 className="file-tab" style={{ background: '#ffd84d' }}>Appearance</h2>
+      <div className="card card-pad file-card mb24" style={{ borderColor: '#ffd84d' }}>
         <Row title="Theme">
-          <div className="row g6">
-            <Chip on={settings.theme === 'light'} onClick={() => set({ theme: 'light' })}>
-              <ISun size={13} /> Light
-            </Chip>
-            <Chip on={settings.theme === 'dark'} onClick={() => set({ theme: 'dark' })}>
-              <IMoon size={13} /> Dark
-            </Chip>
-            <Chip on={settings.theme === 'system'} onClick={() => set({ theme: 'system' })}>
-              <IGear size={13} /> System
-            </Chip>
+          <div className="row g10" role="group" aria-label="Theme">
+            {([['light', 'Light', ISun], ['dark', 'Dark', IMoon], ['system', 'System', IGear]] as const).map(([key, label, Icon]) => (
+              <button key={key} className="theme-pick" data-look={key} data-on={settings.theme === key}
+                      aria-pressed={settings.theme === key} onClick={() => set({ theme: key })}>
+                <span className="theme-mini" aria-hidden="true"><i /><i /></span>
+                <span className="row g4"><Icon size={13} /> {label}</span>
+              </button>
+            ))}
           </div>
         </Row>
       </div>
 
-      <div className="eyebrow mb8">Studying</div>
-      <div className="card card-pad mb24">
-        <Row title="Daily goal" hint="Reviews per day. Shown on the home screen and used for your streak bars.">
-          <input className="input num" type="number" min={5} max={500} style={{ width: 100 }}
+      <h2 className="file-tab" style={{ background: '#8fd0ff' }}>Studying</h2>
+      <div className="card card-pad file-card mb24" style={{ borderColor: '#8fd0ff' }}>
+        <Row title="Daily goal" hint="Reviews per day. Shown on the home screen. Days you hit it get a gold star on Progress.">
+          <input className="input num" aria-label="Daily goal" type="number" min={5} max={500} style={{ width: 100 }}
                  value={settings.dailyGoal}
                  onChange={e => set({ dailyGoal: Math.max(5, +e.target.value || 30) })} />
         </Row>
         <hr className="divider" />
         <Row title="New cards per session"
              hint="Caps how many unseen cards enter a Learn round, so a big set doesn't dump everything at once.">
-          <input className="input num" type="number" min={0} max={100} style={{ width: 100 }}
+          <input className="input num" aria-label="New cards per session" type="number" min={0} max={100} style={{ width: 100 }}
                  value={settings.newPerSession}
                  onChange={e => set({ newPerSession: Math.max(0, +e.target.value || 0) })} />
         </Row>
@@ -159,7 +157,7 @@ export default function SettingsPage() {
           </div>
         </Row>
         <hr className="divider" />
-        <Row title="Default prompt side" hint="Which side of the card study modes show first.">
+        <Row title="Default prompt side" hint="Which side Flashcards shows first.">
           <div className="row g6">
             <Chip on={settings.askWith === 'term'} onClick={() => set({ askWith: 'term' })}>Term</Chip>
             <Chip on={settings.askWith === 'def'} onClick={() => set({ askWith: 'def' })}>Definition</Chip>
@@ -167,8 +165,8 @@ export default function SettingsPage() {
         </Row>
       </div>
 
-      <div className="eyebrow mb8">Sound</div>
-      <div className="card card-pad mb24">
+      <h2 className="file-tab" style={{ background: '#ffb3d1' }}>Sound</h2>
+      <div className="card card-pad file-card mb24" style={{ borderColor: '#ffb3d1' }}>
         <Row title="Answer sounds" hint="Short tones when you get something right or wrong.">
           <div className="row g8">
             <Chip on={settings.soundEnabled} onClick={() => set({ soundEnabled: !settings.soundEnabled })}>
@@ -191,10 +189,10 @@ export default function SettingsPage() {
             <hr className="divider" />
             <Row title="Speech rate">
               <div className="row g10">
-                <input type="range" min={0.5} max={1.5} step={0.05} value={settings.ttsRate}
+                <input type="range" aria-label="Speech rate" min={0.5} max={1.5} step={0.05} value={settings.ttsRate}
                        onChange={e => set({ ttsRate: +e.target.value })} style={{ width: 150 }} />
                 <span className="mono muted num" style={{ minWidth: 34 }}>{settings.ttsRate.toFixed(2)}</span>
-                <button className="btn btn-sm btn-icon"
+                <button className="btn btn-sm btn-icon" aria-label="Hear a sample"
                         onClick={() => speak('The mitochondrion is the powerhouse of the cell.',
                                             LANGS[0].code, settings.ttsRate)}>
                   <ISpeaker size={14} />
@@ -205,8 +203,8 @@ export default function SettingsPage() {
         )}
       </div>
 
-      <div className="eyebrow mb8 row g8"><ISpark size={13} /> AI provider (optional)</div>
-      <div className="card card-pad mb24">
+      <h2 className="file-tab row g8" style={{ background: '#b9adff' }}><ISpark size={13} /> AI provider (optional)</h2>
+      <div className="card card-pad file-card mb24" style={{ borderColor: '#b9adff' }}>
         <div className="hint mb16">
           Every study feature works without this. Connect any model provider and you also get
           the Create studio — decks built from your PDFs, slides, and photos — plus definition
@@ -216,7 +214,7 @@ export default function SettingsPage() {
         <div className="field mb16">
           <label className="label">Provider</label>
           <select
-            className="select" value={settings.aiProvider}
+            className="select" aria-label="AI provider" value={settings.aiProvider}
             onChange={e => {
               const id = e.target.value as ProviderId
               const def = providerById(id)
@@ -264,7 +262,7 @@ export default function SettingsPage() {
           </div>
 
           {models.length > 0 ? (
-            <select className="select" value={settings.aiModel}
+            <select className="select" aria-label="Model" value={settings.aiModel}
                     onChange={e => set({ aiModel: e.target.value })}>
               {!models.includes(settings.aiModel) && settings.aiModel && (
                 <option value={settings.aiModel}>{settings.aiModel} (not in list)</option>
@@ -367,7 +365,7 @@ export default function SettingsPage() {
           {provider.browserBlocked && <span className="badge badge-red">Not browser-reachable</span>}
         </div>
 
-        <div className="hint mt16" style={{ borderLeft: '2px solid var(--amber)', paddingLeft: 12 }}>
+        <div className="note key-note mt24">
           Keys are kept in this browser&rsquo;s local storage and sent straight to the provider you
           pick. Anything running on this page could read them — fine on your own machine, worth
           knowing on a shared one. Usage bills to your own account. Keys are stored per provider,
@@ -375,8 +373,8 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      <div className="eyebrow mb8">Your data</div>
-      <div className="card card-pad mb32">
+      <h2 className="file-tab" style={{ background: '#8ff0d2' }}>Your data</h2>
+      <div className="card card-pad file-card mb32" style={{ borderColor: '#8ff0d2' }}>
         <Row title="Back up everything"
              hint={`${sets.length} sets, ${sets.reduce((n, s) => n + s.cards.length, 0)} cards, plus all progress and scores.`}>
           <button className="btn btn-sm" onClick={exportAll}><IDownload size={14} /> Export JSON</button>

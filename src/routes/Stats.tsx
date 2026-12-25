@@ -1,12 +1,55 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { masteryOf, isLeech, MASTERY_LABEL, MASTERY_VAR } from '../lib/srs'
 import { dayKey, addDays, fmtDuration, pct, plural, relTime } from '../lib/utils'
-import { MasteryBar, Stat, Empty, navigate } from '../components/ui'
-import { IChart, IFlame, IClock, ITarget } from '../components/Icons'
+import { MasteryBar, Empty, navigate } from '../components/ui'
+import { IArrowL, IArrowR, IChart, IFlame, ITarget } from '../components/Icons'
 import { useStreak } from '../App'
 
 const WEEKS = 26
+
+type DayLog = { reviews: number; correct: number; ms: number }
+
+/** A wall calendar: a sticker for every day you studied, a gold star for hitting the goal. */
+function StickerCalendar({ days, goal }: { days: Record<string, DayLog>; goal: number }) {
+  const [back, setBack] = useState(0)
+  const now = new Date()
+  const month = new Date(now.getFullYear(), now.getMonth() - back, 1)
+  const length = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
+  const logs = Array.from({ length }, (_, i) => {
+    const date = new Date(month.getFullYear(), month.getMonth(), i + 1)
+    return { date, log: days[dayKey(date)] }
+  })
+  const studied = logs.filter(d => d.log?.reviews).length
+  return (
+    <div className="paper-card calendar">
+      <div className="row-between mb12">
+        <button className="btn btn-ghost btn-icon" aria-label="Previous month" onClick={() => setBack(b => b + 1)}><IArrowL size={16} /></button>
+        <div className="ta-c">
+          <h2 className="h2">{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2>
+          <div className="hint">{studied ? `${plural(studied, 'day')} studied` : 'No stickers yet'}</div>
+        </div>
+        <button className="btn btn-ghost btn-icon" aria-label="Next month" disabled={!back} onClick={() => setBack(b => b - 1)}><IArrowR size={16} /></button>
+      </div>
+      <div className="calendar-grid">
+        {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => <b key={i} aria-hidden="true">{d}</b>)}
+        {logs.map(({ date, log }, i) => {
+          const n = log?.reviews ?? 0
+          const text = n ? `${plural(n, 'review')}, ${pct(log!.correct, n)}% right${n >= goal ? ', goal hit' : ''}` : 'no studying'
+          return (
+            <div key={i} className="calendar-day" data-today={dayKey(date) === dayKey(now)} title={text}
+                 aria-label={`${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}: ${text}`} role="img"
+                 style={i === 0 ? { gridColumnStart: date.getDay() + 1 } : undefined}>
+              <span>{i + 1}</span>
+              {n > 0 && <i data-goal={n >= goal} data-tone={i % 4}>{n >= goal ? '★' : n}</i>}
+            </div>
+          )
+        })}
+      </div>
+      <div className="hint mt12">★ means you hit {goal} reviews. Other stickers show how many you did.</div>
+    </div>
+  )
+}
 
 export default function Stats() {
   const sets = useStore(s => s.sets)
@@ -66,25 +109,46 @@ export default function Stats() {
 
   return (
     <div className="wrap wrap-wide">
-      <div className="h1 mb4">Progress</div>
+      <h1 className="h1 greet mb4">Look at you <span className="hl">go.</span></h1>
       <div className="body-lg mb24">
         {totals.reviews.toLocaleString()} reviews across {plural(activeDays, 'day')} of studying.
       </div>
 
-      <div className="grid4 g12 mb32">
-        <Stat value={<span className="row g6">{streak}<IFlame size={19} /></span>}
-              label="Day streak" tone={streak > 0 ? 'var(--amber)' : undefined} />
-        <Stat value={`${pct(totals.correct, totals.reviews)}%`} label="Lifetime accuracy"
-              tone={pct(totals.correct, totals.reviews) >= 80 ? 'var(--green)' : undefined} />
-        <Stat value={fmtDuration(totals.ms)} label="Time studied" />
-        <Stat value={counts[3] + counts[4]} label={`Cards strong of ${allCards.length}`} />
+      <div className="note-grid mb32">
+        {([
+          [<>{streak} <IFlame size={26} /></>, 'day streak'],
+          [`${pct(totals.correct, totals.reviews)}%`, 'right, all time'],
+          [fmtDuration(totals.ms), 'studied'],
+          [counts[3] + counts[4], `strong cards of ${allCards.length}`],
+        ] as const).map(([value, label], i) => (
+          <div key={label} className="note" data-tone={i}><strong>{value}</strong><span>{label}</span></div>
+        ))}
+      </div>
+
+      <div className="progress-top mb32">
+        <StickerCalendar days={days} goal={goal} />
+        <div className="card card-pad">
+          <div className="h3 mb12">Mastery across all sets</div>
+          <MasteryBar counts={counts} />
+          <div className="col g8 mt16">
+            {MASTERY_LABEL.map((label, i) => (
+              <div key={label} className="row-between fs14">
+                <span className="row g8">
+                  <i className="mdot" style={{ background: `var(${MASTERY_VAR[i]})` }} />
+                  {label}
+                </span>
+                <span className="num muted">{counts[i]} · {pct(counts[i], allCards.length)}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       <div className="card card-pad mb32">
         <div className="row-between mb16 wrap-flex">
           <div>
-            <div className="h3">Activity</div>
-            <div className="hint mt4">Last {WEEKS} weeks · darker means more reviews</div>
+            <h2 className="h3">The long view</h2>
+            <div className="hint mt4">Last {WEEKS} weeks · stronger color means more reviews</div>
           </div>
           <div className="row g6 fs12 muted">
             less
@@ -102,45 +166,20 @@ export default function Stats() {
         </div>
       </div>
 
-      <div className="grid2 g16 mb32">
-        <div className="card card-pad">
-          <div className="h3 mb12">Mastery across all sets</div>
-          <MasteryBar counts={counts} />
-          <div className="col g8 mt16">
-            {MASTERY_LABEL.map((label, i) => (
-              <div key={label} className="row-between fs14">
-                <span className="row g8">
-                  <i className="mdot" style={{ background: `var(${MASTERY_VAR[i]})` }} />
-                  {label}
-                </span>
-                <span className="num muted">{counts[i]} · {pct(counts[i], allCards.length)}%</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
+      <div className="mb32">
         <div className="card card-pad">
           <div className="h3 mb12">Recent tests</div>
           {tests.length === 0 ? (
             <div className="hint">No tests taken yet.</div>
           ) : (
-            <div className="col g10">
-              {tests.slice(0, 7).map(t => {
-                const s = sets.find(x => x.id === t.setId)
-                const p = pct(t.score, t.total)
-                return (
-                  <div key={t.id} className="row-between fs14">
-                    <span className="trunc grow">{s?.title ?? 'Deleted set'}</span>
-                    <span className="row g10 nowrap">
-                      <span className="dim fs12">{relTime(t.at)}</span>
-                      <span className="badge num" style={{
-                        background: p >= 80 ? 'var(--green-soft)' : p >= 60 ? 'var(--amber-soft)' : 'var(--red-soft)',
-                        color: p >= 80 ? 'var(--green)' : p >= 60 ? 'var(--amber)' : 'var(--red)',
-                      }}>{p}%</span>
-                    </span>
-                  </div>
-                )
-              })}
+            <div className="marked-papers">
+              {tests.slice(0, 6).map(t => (
+                <div key={t.id} className="paper-card">
+                  <span className="red-pen">{pct(t.score, t.total)}%</span>
+                  <div className="fw6 fs14">{sets.find(x => x.id === t.setId)?.title ?? 'Deleted set'}</div>
+                  <div className="hint">{t.score} of {t.total} · {relTime(t.at)}</div>
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -187,42 +226,15 @@ export default function Stats() {
                   <div key={s.id}>
                     <div className="fw6 fs14 trunc mb4">{s.title}</div>
                     <div className="row g8 wrap-flex">
-                      {match.length > 0 && <span className="badge">Match {Math.min(...match)}s</span>}
-                      {meteor.length > 0 && <span className="badge">Meteor {Math.max(...meteor)}</span>}
-                      {rush.length > 0 && <span className="badge">Rush {Math.max(...rush)}</span>}
+                      {match.length > 0 && <span className="ribbon" data-game="match">Match {Math.min(...match)}s</span>}
+                      {meteor.length > 0 && <span className="ribbon" data-game="meteor">Meteor {Math.max(...meteor)}</span>}
+                      {rush.length > 0 && <span className="ribbon" data-game="rush">Rush {Math.max(...rush)}</span>}
                     </div>
                   </div>
                 )
               })}
             </div>
           )}
-        </div>
-      </div>
-
-      <div className="card card-pad">
-        <div className="h3 mb12 row g8"><IClock size={16} /> Last two weeks</div>
-        <div className="col g6">
-          {Array.from({ length: 14 }, (_, i) => {
-            const d = addDays(new Date(), -13 + i)
-            const log = days[dayKey(d)] ?? { reviews: 0, correct: 0, ms: 0 }
-            const hit = log.reviews >= goal
-            return (
-              <div key={i} className="row g12 fs13">
-                <span className="dim num" style={{ minWidth: 54 }}>
-                  {d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                </span>
-                <div className="bar grow">
-                  <i style={{
-                    width: `${Math.min(100, (log.reviews / Math.max(goal, 1)) * 100)}%`,
-                    background: hit ? 'var(--green)' : 'var(--accent)',
-                  }} />
-                </div>
-                <span className="num muted" style={{ minWidth: 76, textAlign: 'right' }}>
-                  {log.reviews > 0 ? `${log.reviews} · ${pct(log.correct, log.reviews)}%` : '—'}
-                </span>
-              </div>
-            )
-          })}
         </div>
       </div>
     </div>

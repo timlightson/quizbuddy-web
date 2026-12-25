@@ -81,6 +81,7 @@ function FlashcardsRound({set, anki, sections, picker}: {
   const sectionMode = sections.length > 0
   const subtitle = anki ? 'Anki Study' : 'Flashcards'
   const settings = useStore(s => s.settings)
+  const { newPerSession } = settings
   const review = useStore(s => s.review)
   const toggleStar = useStore(s => s.toggleStar)
   const record = useSessionLog()
@@ -100,9 +101,9 @@ function FlashcardsRound({set, anki, sections, picker}: {
   const initial = useMemo(() => {
     if (scope === 'starred') return studyOrder(pool.filter(c => c.starred))
     if (scope === 'all') return studyOrder(pool)
-    const due = buildQueue(pool, settings, Date.now(), anki)
+    const due = buildQueue(pool, { newPerSession }, Date.now(), anki)
     return due.length || anki ? due : studyOrder(pool)
-  }, [pool, scope, settings, anki])
+  }, [pool, scope, newPerSession, anki])
   const { cards: queue, edit, shuffleFrom } = useStudyQueue(initial)
 
   const card = queue[i]

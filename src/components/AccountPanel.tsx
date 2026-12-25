@@ -35,8 +35,8 @@ export default function AccountPanel() {
     await resolveConflict(local)
   }
   return <section aria-labelledby="account-title" className="mb24">
-    <h2 id="account-title" className="eyebrow mb8">Account</h2>
-    <div className="card card-pad">
+    <h2 id="account-title" className="file-tab" style={{ background: '#ffb08a' }}>Account</h2>
+    <div className="card card-pad file-card" style={{ borderColor: '#ffb08a' }}>
       {session && <>
         <div className="row-between wrap-flex g10">
           <strong>{session.username}</strong>

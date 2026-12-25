@@ -8,11 +8,11 @@ export const PRACTICE_MODES = [
 ] as const
 
 export const DEEP_TECHNIQUES = [
-  { key:'repair', name:'Mistake Lab', sub:'Retry cards you’ve missed.', icon:ITarget },
-  { key:'teach', name:'Teach Back', sub:'Explain a concept and compare with your card.', icon:IChat },
-  { key:'confidence', name:'Confidence Check', sub:'Rate your confidence before answering.', icon:IChart },
-  { key:'dump', name:'Brain Dump', sub:'Recall a batch of ideas in your own words.', icon:IBrain },
-  { key:'contrast', name:'Side by Side', sub:'Explain how two related cards differ.', icon:ICopy },
+  { key:'repair', name:'Mistake Lab', sub:'Retry cards you’ve missed.', icon:ITarget, color:'#ff6b6b' },
+  { key:'teach', name:'Teach Back', sub:'Explain a concept and compare with your card.', icon:IChat, color:'#4aa8ff' },
+  { key:'confidence', name:'Confidence Check', sub:'Rate your confidence before answering.', icon:IChart, color:'#ffb020' },
+  { key:'dump', name:'Brain Dump', sub:'Recall a batch of ideas in your own words.', icon:IBrain, color:'#f472b6' },
+  { key:'contrast', name:'Side by Side', sub:'Explain how two related cards differ.', icon:ICopy, color:'#2fe0b0' },
 ] as const
 
 export const MIXED_REVIEW = { key:'mix', name:'Mixed Review', icon:ILayers } as const

@@ -2,7 +2,7 @@ import CardPicture from '../components/CardPicture'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import { shuffle, fmtClock, plural } from '../lib/utils'
-import { studyOrder } from '../lib/srs'
+import { normalize, studyOrder } from '../lib/srs'
 import { sfx } from '../lib/sound'
 import { navigate, Empty } from '../components/ui'
 import { StudyHead, Summary, useCardPool, useSessionLog } from '../components/study'
@@ -119,22 +119,35 @@ export default function Match({ id }: { id: string }) {
       return
     }
 
-    const match = picked.cardId === t.cardId && picked.side !== t.side
+    // Two terms or two definitions can't pair, so treat it as changing your mind.
+    if (picked.side === t.side) {
+      setPicked(t)
+      setStates(s => ({ ...s, [picked.key]: 'idle', [t.key]: 'sel' }))
+      return
+    }
+
+    // Cards can share a definition (dog and hound: perro). Any tile that reads
+    // the same as the right one is right.
+    const reads = (x: Tile) => `${normalize(x.text) || x.text.trim()}|${x.image ?? ''}`
+    const term = picked.side === 'term' ? picked : t
+    const def = term === picked ? t : picked
+    const match = tiles.some(a => a.side === 'term' && reads(a) === reads(term) &&
+      tiles.some(b => b.side === 'def' && b.cardId === a.cardId && reads(b) === reads(def)))
     if (match) {
       if (soundOn) sfx.right()
       setStates(s => ({ ...s, [picked.key]: 'hit', [t.key]: 'hit' }))
       setCleared(n => n + 1)
       setPicked(null)
-      if (!missedCards.current.has(t.cardId)) {
+      if (!missedCards.current.has(term.cardId)) {
         record(true)
-        review(id, t.cardId, 'good')
+        review(id, term.cardId, 'good')
       }
       animate(() => setStates(s => ({ ...s, [picked.key]: 'gone', [t.key]: 'gone' })), 260)
     } else {
       if (soundOn) sfx.wrong()
       setMisses(n => n + 1)
       const a = picked.key, b = t.key
-      if (picked.side !== t.side && !missedCards.current.has(picked.cardId)) {
+      if (!missedCards.current.has(picked.cardId)) {
         missedCards.current.add(picked.cardId)
         record(false)
         review(id, picked.cardId, 'again')

@@ -1,9 +1,10 @@
 import CardPicture from '../components/CardPicture'
 import { useState } from 'react'
-import { StudyHead, useSessionLog } from '../components/study'
+import { StudyHead, Summary, useSessionLog } from '../components/study'
 import { navigate } from '../components/ui'
 import type { StudySet } from '../lib/types'
 import type { StudyItem } from '../lib/practice'
+import { pct } from '../lib/utils'
 import { useStore } from '../lib/store'
 
 export function BrainDump({set, items, onRestart}: {set: StudySet; items: StudyItem[]; onRestart: () => void}) {
@@ -24,12 +25,14 @@ export function BrainDump({set, items, onRestart}: {set: StudySet; items: StudyI
   }
   return <div className="study-shell">
     <StudyHead title={set.title} subtitle="Brain Dump" value={done ? 2 : checking ? 1 : 0} max={2} setId={set.id} onExit={onRestart}/>
-    <div className="study-body"><div className="study-center"><div className="card card-pad">
-      {done ? <>
-        <h1 className="h2 mb12">{known.length} of {batch.length} ideas recalled</h1>
-        <p className="hint mb16">Your self-review was saved to this deck.</p>
-        <button className="btn btn-accent" onClick={onRestart}>Change setup</button>
-      </> : !checking ? <>
+    <div className="study-body"><div className="study-center">{done ? <Summary
+      title="Out of your head, onto paper" percent={pct(known.length,batch.length)}
+      lines={[{label:'Recalled',value:`${known.length} / ${batch.length}`},{label:'Got away',value:batch.length - known.length},
+        {label:'Words written',value:text.trim() ? text.trim().split(/\s+/).length : 0}]}
+      missed={batch.filter(({card}) => !known.includes(card.id)).map(({card}) => card)}
+      setId={set.id} onAgain={onRestart} againLabel="Change setup"/>
+    : <div className="paper-card dump-page">
+      {!checking ? <>
         <h1 className="h2 mb8">What can you remember?</h1>
         <p className="hint mb16">Write everything you remember about {set.title}. Include steps, examples, or details you can explain. When you’re ready, compare with {batch.length} cards from the set.</p>
         <form onSubmit={e => {e.preventDefault();setChecking(true)}}>
@@ -57,7 +60,7 @@ export function BrainDump({set, items, onRestart}: {set: StudySet; items: StudyI
         </fieldset>
         <button className="btn btn-accent" onClick={finish}>Save self-review</button>
       </>}
-    </div></div></div>
+    </div>}</div></div>
   </div>
 }
 

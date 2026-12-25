@@ -44,6 +44,16 @@ export function schedule(card: CardProgress, grade: Grade, now = Date.now(), ank
     return { ...next, mastery: masteryOf({ ...card, ...next }) }
   }
 
+  // Repeating a card minutes after getting it right shows nothing about next
+  // month. Until half its wait has passed, practice counts but the date holds.
+  if (!anki && interval > 0 && card.due !== null && card.due - now > interval * DAY / 2) {
+    const next: Partial<CardProgress> = {
+      lastResult: 'right', seen: card.seen + 1, correct: card.correct + 1,
+      recovery: Math.max(0, recoveryOf(card) - (grade === 'hard' ? 0 : 1)),
+    }
+    return { ...next, mastery: masteryOf({ ...card, ...next }) }
+  }
+
   const previousInterval = interval
   const stillLearning = previousInterval === 0
   const recovery = anki && grade === 'easy' ? 0
@@ -119,7 +129,7 @@ export function studyOrder<T extends Card>(cards: readonly T[], now = Date.now()
     group(a) - group(b) || recoveryOf(b) - recoveryOf(a) || overdue(b) - overdue(a))
 }
 
-export function buildQueue<T extends Card>(cards: T[], settings: Settings, now = Date.now(), anki = false): T[] {
+export function buildQueue<T extends Card>(cards: T[], settings: Pick<Settings, 'newPerSession'>, now = Date.now(), anki = false): T[] {
   const reviews = cards.filter(c => c.due !== null && (c.due <= now || (!anki && recoveryOf(c) > 0)))
   const fresh = cards.filter(c => c.due === null).slice(0, Math.max(0, settings.newPerSession))
   return studyOrder([...reviews, ...fresh], now)

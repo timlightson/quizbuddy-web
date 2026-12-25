@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import type { Card } from '../lib/types'
 import { shuffle } from '../lib/utils'
 import { navigate, Bar } from './ui'
@@ -49,29 +49,41 @@ export function useStudyQueue<T extends Card>(initial: T[]) {
 }
 
 /**
- * Times a study session and writes it to the day log on unmount, so a session
- * counts toward the streak even if the user navigates away mid-round.
+ * Logs each answer to the day as it happens, with the time since the last one,
+ * so closing the tab mid-round still counts toward stats and the streak.
  */
 export function useSessionLog() {
   const logStudy = useStore(s => s.logStudy)
-  const start = useRef(Date.now())
-  const tally = useRef({ reviews: 0, correct: 0 })
+  const last = useRef(Date.now())
 
-  const record = (correct: boolean) => {
-    tally.current.reviews += 1
-    if (correct) tally.current.correct += 1
+  return (correct: boolean) => {
+    const now = Date.now()
+    // A tab left open over lunch isn't an hour of studying.
+    logStudy(Math.min(now - last.current, 10 * 60_000), 1, correct ? 1 : 0)
+    last.current = now
   }
-
-  useEffect(() => {
-    const t = tally.current
-    const began = start.current
-    return () => {
-      if (t.reviews > 0) logStudy(Date.now() - began, t.reviews, t.correct)
-    }
-  }, [logStudy])
-
-  return record
 }
+
+/**
+ * Holds a miss until the student moves on, so "I was right" can take it back.
+ * Leaving the screen or closing the tab settles it.
+ */
+export function usePendingMiss() {
+  const pending = useRef<(() => void) | null>(null)
+  const settle = useRef(() => {
+    const save = pending.current
+    pending.current = null
+    save?.()
+  }).current
+  useEffect(() => {
+    window.addEventListener('pagehide', settle)
+    return () => { window.removeEventListener('pagehide', settle); settle() }
+  }, [settle])
+  return { pending, settle }
+}
+
+/** Holding Enter shouldn't blow through the feedback on a freshly focused button. */
+export const ignoreHeldKey = (e: KeyboardEvent | ReactKeyboardEvent) => { if (e.repeat) e.preventDefault() }
 
 /** 1–4 answer the matching choice, as the badges on the buttons promise. */
 export function useChoiceKeys(options: string[], pick: (option: string) => void, enabled: boolean) {
@@ -113,8 +125,11 @@ export const gradeSticker = (percent: number) =>
 
 /** The end of a round: a marked paper, with what you missed ready to redo. */
 export function Summary({
-  title, lines, setId, onAgain, againLabel = 'Go again', percent, sticker, missed = [], onDrill,
+  title, lines, setId, onAgain, againLabel = 'Go again', percent, sticker, missed = [], onDrill, onBack, children,
 }: {
+  /** Where "Back" goes when the round didn't come from one set; null hides it. */
+  onBack?: (() => void) | null
+  children?: ReactNode
   percent?: number
   sticker?: string
   missed?: Card[]
@@ -141,8 +156,9 @@ export function Summary({
             </div>
           ))}
         </div>
+        {children}
         <div className="row g8 wrap-flex" style={{ justifyContent: 'center' }}>
-          <button className="btn btn-lg" onClick={() => navigate(`/set/${setId}`)}>Back to set</button>
+          {onBack !== null && <button className="btn btn-lg" onClick={onBack ?? (() => navigate(`/set/${setId}`))}>Back to set</button>}
           {onAgain && <button className={missed.length ? 'btn btn-lg' : 'btn btn-accent btn-lg'} onClick={onAgain}>{againLabel}</button>}
           {missed.length > 0 && (
             <button className="btn btn-accent btn-lg" onClick={onDrill ?? (() => navigate(drillPath(setId, missed)))}>

@@ -1,7 +1,7 @@
 import CardPicture from '../components/CardPicture'
 import { useState } from 'react'
 import { Empty, navigate } from '../components/ui'
-import { StudyHead, useSessionLog } from '../components/study'
+import { StudyHead, Summary, ignoreHeldKey, useChoiceKeys, useSessionLog } from '../components/study'
 import { useStore } from '../lib/store'
 import { gradeAnswer, normalize, type Grade } from '../lib/srs'
 import { cardSides, choiceOptions, isTrouble, makeBlank, neighbors, type StudyItem } from '../lib/practice'
@@ -53,7 +53,7 @@ export default function PracticeRound({
   const [questions, setQuestions] = useState(() => makeQuestions(mode, items, limit))
   const [pool] = useState(() => items.map(item => item.card))
   const back = onExit ?? (() => navigate(`/set/${setId}`))
-  const mainCount = useState(questions.length)[0]
+  const [mainCount, setMainCount] = useState(questions.length)
   const [results, setResults] = useState<Result[]>([])
   const [streak, setStreak] = useState(0)
   const [points, setPoints] = useState(0)
@@ -92,6 +92,14 @@ export default function PracticeRound({
     !results.slice(i + 1).some(later => later.question.item.card.id === result.question.item.card.id))
   const surprises = results.filter(result => result.confident && !result.correct)
 
+  const missed = [...new Map(results.filter(result => !result.correct)
+    .map(({question}) => [question.item.card.id, question])).values()]
+  const redo = () => {
+    setQuestions(missed.map(question => ({...question, retry:false})))
+    setMainCount(missed.length)
+    setResults([]); setStreak(0); setPoints(0)
+  }
+
   return <div className="study-shell">
     <StudyHead title={title} subtitle={meta.name} value={results.length} max={questions.length} setId={setId} onExit={onExit}
       onShuffle={mode !== 'quest' && mode !== 'mix' && question ? () => setQuestions(queue =>
@@ -100,44 +108,52 @@ export default function PracticeRound({
       <div className="study-center">
         {question ? <>
           {mode === 'quest' && <>
-            <div className="quest-status card mb8">
-              <strong>{question.retry ? 'Recovery checkpoint' : `Room ${Math.floor(results.length / 3) + 1} of ${Math.ceil(mainCount / 3)}`}</strong>
-              <span>{points} points</span><span>{streak} streak</span>
-            </div>
-            <div className="quest-rooms mb16" aria-label="Quest room progress">
+            <div className="quest-map mb24" aria-label="Quest room progress">
               {Array.from({length:Math.ceil(mainCount / 3)}, (_,index) => {
                 const total = Math.min(3,mainCount - index * 3)
                 const attempts = first.slice(index * 3,index * 3 + total)
-                const cleared = attempts.filter(result => result.correct || retries.some(retry =>
-                  retry.question.item.card.id === result.question.item.card.id && retry.correct)).length
-                return <div key={index} data-cleared={cleared === total}><span>Room {index + 1}</span><strong>{cleared} / {total}</strong></div>
+                const solved = attempts.map(result => result.correct || retries.some(retry =>
+                  retry.question.item.card.id === result.question.item.card.id && retry.correct))
+                const cleared = solved.filter(Boolean).length
+                const here = !question.retry && index === Math.floor(first.length / 3)
+                return <div key={index} className="quest-room" data-cleared={cleared === total} data-here={here}
+                  aria-label={`Room ${index + 1}: ${cleared} of ${total} cleared${here ? ', you are here' : ''}`}>
+                  {here && <span className="sticker quest-here" aria-hidden="true">you</span>}
+                  <div className="quest-door" aria-hidden="true"><b>{cleared === total ? '★' : index + 1}</b><i/></div>
+                  <div className="quest-pips" aria-hidden="true">
+                    {Array.from({length:total}, (_,pip) => <i key={pip} data-state={pip >= solved.length ? 'todo' : solved[pip] ? 'done' : 'missed'}/>)}
+                  </div>
+                </div>
               })}
+            </div>
+            <div className="row g8 wrap-flex mb16">
+              <strong className="grow">{question.retry ? 'Recovery checkpoint: win back what you missed' : `Room ${Math.floor(results.length / 3) + 1} of ${Math.ceil(mainCount / 3)}`}</strong>
+              <span className="badge badge-accent num">{points} points</span>
+              <span className={streak >= 2 ? 'badge badge-amber num' : 'badge num'}>{streak} streak</span>
             </div>
           </>}
           {mode === 'mix' && <div className="hint mb8">From {question.item.source}</div>}
           {question.retry && mode !== 'quest' && <div className="eyebrow mb8">Retry missed card</div>}
           <QuestionCard key={results.length} mode={mode} question={question} onFinish={finish} format={format} reverse={reverse} pool={pool}/>
-        </> : <div className="card card-pad">
-          <h1 className="h2 mb16">{mode === 'quest' ? (remaining.length ? 'Quest finished' : 'Quest cleared') : 'Round complete'}</h1>
-          <div className="grid3 g12 mb16">
-            <div><strong>{passed} / {mainCount}</strong><div className="hint">First try</div></div>
-            <div><strong>{mode === 'quest' ? points : `${pct(passed, mainCount)}%`}</strong><div className="hint">{mode === 'quest' ? 'Points' : 'Accuracy'}</div></div>
-            <div><strong>{retries.filter(result => result.correct).length} / {retries.length}</strong><div className="hint">Retries recovered</div></div>
-          </div>
-          {mode === 'confidence' && <div className="mb16">
-            <strong>Confident misses ({surprises.length})</strong>
-            {surprises.length > 0 ? <ul>{surprises.map(({question}) => <li key={question.item.card.id}>{question.item.card.term}</li>)}</ul>
-              : <p className="hint mt4">None this round.</p>}
-          </div>}
-          {remaining.length > 0 && <div className="mb16">
-            <strong>Still worth reviewing</strong>
-            <ul>{remaining.map(({question}) => <li key={question.item.card.id}>{question.item.card.term}</li>)}</ul>
-          </div>}
-          <div className="row g8 wrap-flex">
-            {!onExit && <button className="btn" onClick={back}>Back to set</button>}
-            <button className="btn btn-accent" onClick={onRestart}>{restartLabel}</button>
-          </div>
-        </div>}
+        </> : <Summary
+          title={mode === 'quest' ? (remaining.length ? 'Quest finished' : 'Every room cleared') : 'Round complete'}
+          percent={pct(passed, mainCount)}
+          missed={missed.map(({item}) => item.card)}
+          onDrill={redo}
+          lines={[
+            { label:'First try', value:`${passed} / ${mainCount}` },
+            mode === 'quest' ? { label:'Points', value:points } : { label:'Got away', value:missed.length },
+            retries.length ? { label:'Won back', value:`${retries.filter(result => result.correct).length} / ${retries.length}` }
+              : { label:'Questions', value:results.length },
+          ]}
+          setId={setId} onBack={onExit ? null : back}
+          onAgain={onRestart} againLabel={restartLabel}
+        >
+          {mode === 'confidence' && <p className="mb24">
+            {surprises.length > 0 ? <>You were sure, but missed: <strong>{surprises.map(({question}) => question.item.card.term).join(', ')}</strong></>
+              : 'Nothing you were confident about caught you out.'}
+          </p>}
+        </Summary>}
       </div>
     </div>
   </div>
@@ -168,17 +184,21 @@ function QuestionCard({ mode, question, onFinish, format, reverse, pool }: {
   const typedCorrect = () => normalize(typed) === normalize(expected) ||
     (!blank && expected.length > 10 && gradeAnswer(typed, expected, grading) === 'correct')
 
-  return <div className="card card-pad practice-question">
-    <div className="eyebrow mb8">{blank ? blank.cue : mode === 'teach' ? 'Explain how it works or give an example'
-      : mode === 'contrast' ? 'Explain the difference' : actualSwap ? 'Do these belong together?' : reverse ? 'Recall the term' : 'Recall the definition'}</div>
-    {actualSwap && <div className="h3 mb8">{card.term}</div>}
-    <div className="practice-prompt mb16">{prompt}{mode === 'contrast' && <><span className="muted"> vs. </span>{peer!.card.term}</>}</div>
+  useChoiceKeys(options, option => {setTyped(option);setVerdict(option === expected)}, Boolean(answering && hasChoices))
 
-    {!blank && <div className="row wrap-flex g8 mb12">
+  return <div className="practice-question">
+    <div className="paper-card prompt-card mb24">
+    <div className="eyebrow prompt-tag">{blank ? blank.cue : mode === 'teach' ? 'Explain how it works or give an example'
+      : mode === 'contrast' ? 'Explain the difference' : actualSwap ? 'Do these belong together?' : reverse ? 'Recall the term' : 'Recall the definition'}</div>
+    {actualSwap && <div className="h2 mb8">{card.term}</div>}
+    <div className="practice-prompt">{prompt}{mode === 'contrast' && <><span className="muted"> vs. </span>{peer!.card.term}</>}</div>
+
+    {!blank && <div className="row wrap-flex g8">
       <CardPicture image={narrative || actualSwap ? card.termImage : reverse ? chosen.defImage : chosen.termImage}
         label={narrative || actualSwap || !reverse ? 'Term image' : 'Definition image'}/>
       {mode === 'contrast' && <CardPicture image={peer?.card.termImage} label="Second term image"/>}
     </div>}
+    </div>
 
     {confidenceNeeded && <div>
       <div className="hint mb8">How sure are you you can answer?</div>
@@ -220,7 +240,7 @@ function QuestionCard({ mode, question, onFinish, format, reverse, pool }: {
     )}
 
     {(revealed || verdict !== null) && <div className="mt16">
-      <div className="practice-answer" aria-live="polite">
+      <div className="practice-answer verdict" data-v={verdict === null ? undefined : verdict ? 'correct' : 'wrong'} aria-live="polite">
         <strong>{revealed ? 'Compare your explanation' : verdict ? 'Correct' : 'Review the answer'}</strong>
         {typed && <p className="hint mt4">You wrote: {typed}</p>}
         {blank ? <><p className="mt8"><strong>{blank.answer}</strong></p><p className="mt8">{blank.full}</p></>
@@ -237,7 +257,7 @@ function QuestionCard({ mode, question, onFinish, format, reverse, pool }: {
           <button className="btn btn-accent" onClick={() => grade(true)}>I explained it</button>
           <button className="btn" onClick={() => grade(false)}>I missed something</button>
         </> : <>
-          <button autoFocus className="btn btn-accent" onClick={() => grade(verdict === true, actualSwap && !swapped)}>Continue</button>
+          <button autoFocus onKeyDown={ignoreHeldKey} className="btn btn-accent" onClick={() => grade(verdict === true, actualSwap && !swapped)}>Continue</button>
           {verdict === false && !hasChoices && typed.trim() && <button className="btn" onClick={() => grade(true)}>Count my answer</button>}
         </>}
       </div>

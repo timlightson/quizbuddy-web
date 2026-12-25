@@ -58,7 +58,7 @@ function ImportModal({ onClose, onAdd }: { onClose: () => void; onAdd: (cards: C
       <div className="grid2 g12 mb16">
         <div className="field">
           <label className="label">Between term and definition</label>
-          <select className="select" value={opts.col}
+          <select aria-label="Between term and definition" className="select" value={opts.col}
                   onChange={e => set({ col: e.target.value as ColSep })}>
             <option value="tab">Tab</option>
             <option value="comma">Comma</option>
@@ -69,7 +69,7 @@ function ImportModal({ onClose, onAdd }: { onClose: () => void; onAdd: (cards: C
         </div>
         <div className="field">
           <label className="label">Between cards</label>
-          <select className="select" value={opts.row}
+          <select aria-label="Between cards" className="select" value={opts.row}
                   onChange={e => set({ row: e.target.value as RowSep })}>
             <option value="newline">New line</option>
             <option value="blankline">Blank line</option>
@@ -200,14 +200,14 @@ export default function SetEditor({ id }: { id: string }) {
           </div>
           <div className="field">
             <label className="label">Term language</label>
-            <select className="select" value={set.termLang}
+            <select aria-label="Term language" className="select" value={set.termLang}
                     onChange={e => updateSet(set.id, { termLang: e.target.value })}>
               {LANGS.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
             </select>
           </div>
           <div className="field">
             <label className="label">Definition language</label>
-            <select className="select" value={set.defLang}
+            <select aria-label="Definition language" className="select" value={set.defLang}
                     onChange={e => updateSet(set.id, { defLang: e.target.value })}>
               {LANGS.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
             </select>

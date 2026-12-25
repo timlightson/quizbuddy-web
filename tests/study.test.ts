@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { asksForTerm, gradeAnswer } from '../src/lib/srs'
+import { DAY, asksForTerm, gradeAnswer, schedule } from '../src/lib/srs'
 import { detectOptions, parsePairs, toCSV } from '../src/lib/import'
 import { blankCard } from '../src/lib/factory'
 
@@ -22,6 +22,23 @@ test('typos are forgiven, different answers are not', () => {
 test('long definitions are prompts, short ones can be typed', () => {
   assert.equal(asksForTerm('Site of protein synthesis; reads mRNA to build polypeptides'), true)
   assert.equal(asksForTerm('to follow / to continue'), false)
+})
+
+test('cramming holds the date, spaced reviews move it', () => {
+  const t0 = 1_800_000_000_000
+  let c = blankCard('a', 'b')
+  const answer = (grade: 'again' | 'good', at: number) => { c = { ...c, ...schedule(c, grade, at) } }
+  for (let i = 0; i < 6; i++) answer('good', t0 + i * 10_000)
+  assert.deepEqual([c.interval, c.due, c.seen, c.correct], [1, t0 + DAY, 6, 6])
+  answer('good', t0 + DAY)
+  assert.equal(c.interval, 6)
+  answer('good', t0 + 7 * DAY)
+  assert.equal(c.interval, 15)
+  // A miss always counts, and winning it back twice in one sitting is still due tomorrow.
+  const t1 = t0 + 8 * DAY
+  answer('again', t1); assert.equal(c.interval, 0)
+  answer('good', t1 + 20_000); answer('good', t1 + 40_000); answer('good', t1 + 60_000)
+  assert.deepEqual([c.interval, c.recovery, c.due], [1, 0, t1 + 20_000 + DAY])
 })
 
 test('import picks the right separator', () => {

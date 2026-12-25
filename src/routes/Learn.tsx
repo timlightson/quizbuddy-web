@@ -2,14 +2,14 @@ import CardPicture from '../components/CardPicture'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Card } from '../lib/types'
-import { asksForTerm, studyOrder, gradeAnswer, masteryOf, MASTERY_LABEL } from '../lib/srs'
+import { asksForTerm, buildQueue, studyOrder, gradeAnswer, masteryOf, MASTERY_LABEL } from '../lib/srs'
 import { cardSides, choiceOptions } from '../lib/practice'
 import { pct, plural } from '../lib/utils'
 import { speak } from '../lib/tts'
 import { sfx } from '../lib/sound'
 import { explainMiss, hasAi, resolveConfig, AIError } from '../lib/ai'
 import { navigate, Empty, Spinner } from '../components/ui'
-import { StudyHead, Summary, useChoiceKeys, useSessionLog, useCardPool, useStudyQueue } from '../components/study'
+import { StudyHead, Summary, ignoreHeldKey, useChoiceKeys, usePendingMiss, useSessionLog, useCardPool, useStudyQueue } from '../components/study'
 import { IBrain, ISpeaker, ISpark, ICheck, IX } from '../components/Icons'
 
 type Kind = 'choice' | 'written'
@@ -30,10 +30,10 @@ function buildQ(card: Card, pool: Card[], reverse: boolean): Q {
 export default function Learn({ id }: { id: string }) {
   const set = useStore(s => s.sets.find(x => x.id === id))
   const settings = useStore(s => s.settings)
+  const { newPerSession } = settings
   const review = useStore(s => s.review)
   // A miss is held until you move on, so "I was right" can take it back.
-  const pendingWrong = useRef<(() => void) | null>(null)
-  useEffect(() => () => pendingWrong.current?.(), [])
+  const { pending: pendingWrong, settle: settleMiss } = usePendingMiss()
   const record = useSessionLog()
 
   const [reverse, setReverse] = useState(false)
@@ -45,9 +45,12 @@ export default function Learn({ id }: { id: string }) {
     new URLSearchParams(location.hash.split('?')[1] ?? '').get('only')?.split(',') ?? null)
   const [missed, setMissed] = useState<Card[]>([])
   const initial = useMemo(() => {
-    const picked = only ? pool.filter(c => only.includes(c.id)) : pool
-    return studyOrder(picked.length ? picked : pool)
-  }, [pool, only])
+    const missedOnly = only ? pool.filter(c => only.includes(c.id)) : []
+    if (missedOnly.length) return studyOrder(missedOnly)
+    // What's due plus a capped helping of new cards; everything once you're caught up.
+    const due = buildQueue(pool, { newPerSession })
+    return due.length ? due : studyOrder(pool)
+  }, [pool, only, newPerSession])
   const { cards: queue, edit, shuffleFrom } = useStudyQueue(initial)
   const [index, setIndex] = useState(0)
   const [right, setRight] = useState(0)
@@ -109,8 +112,7 @@ export default function Learn({ id }: { id: string }) {
   }
 
   const next = () => {
-    pendingWrong.current?.()
-    pendingWrong.current = null
+    settleMiss()
     // A miss comes back a few cards later, until it's answered right once.
     if (verdict === 'wrong' && q) {
       edit(cards => [...cards.slice(0, index + 4), q.card, ...cards.slice(index + 4)])
@@ -237,7 +239,7 @@ export default function Learn({ id }: { id: string }) {
                 placeholder={q.flip ? 'Type the term…' : 'Type what it means…'} value={typed}
                 disabled={!!verdict}
                 onChange={e => setTyped(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') verdict ? next() : submitWritten() }}
+                onKeyDown={e => { if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); submitWritten() } }}
               />
               {!verdict && (
                 <div className="row g8 mt12">
@@ -294,7 +296,7 @@ export default function Learn({ id }: { id: string }) {
               )}
 
               <div className="row g8 mt16">
-                <button className="btn btn-primary btn-lg grow" onClick={next} autoFocus>Continue</button>
+                <button className="btn btn-primary btn-lg grow" onClick={next} onKeyDown={ignoreHeldKey} autoFocus>Continue</button>
                 {verdict === 'wrong' && q.kind === 'written' && typed.trim() && (
                   <button className="btn btn-lg" onClick={override}>I was right</button>
                 )}

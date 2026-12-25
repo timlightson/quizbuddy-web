@@ -7,15 +7,15 @@ import { pct, plural } from '../lib/utils'
 import { speak } from '../lib/tts'
 import { sfx } from '../lib/sound'
 import { navigate, Empty, Chip } from '../components/ui'
-import { StudyHead, Summary, useSessionLog, useCardPool, useStudyQueue } from '../components/study'
+import { StudyHead, Summary, ignoreHeldKey, usePendingMiss, useSessionLog, useCardPool, useStudyQueue } from '../components/study'
 import { IPen, ISpeaker, ICheck, IX } from '../components/Icons'
 
 export default function Write({ id }: { id: string }) {
   const set = useStore(s => s.sets.find(x => x.id === id))
   const settings = useStore(s => s.settings)
+  const { newPerSession } = settings
   const review = useStore(s => s.review)
-  const pendingWrong = useRef<(() => void) | null>(null)
-  useEffect(() => () => pendingWrong.current?.(), [])
+  const { pending: pendingWrong, settle: settleMiss } = usePendingMiss()
   const record = useSessionLog()
 
   const [scope, setScope] = useState<'due' | 'all'>('due')
@@ -34,9 +34,9 @@ export default function Write({ id }: { id: string }) {
 
   const initial = useMemo(() => {
     if (scope === 'all') return studyOrder(pool)
-    const due = buildQueue(pool, settings)
+    const due = buildQueue(pool, { newPerSession })
     return due.length ? due : studyOrder(pool)
-  }, [pool, scope, settings])
+  }, [pool, scope, newPerSession])
   const { cards: queue, shuffleFrom } = useStudyQueue(initial)
 
   const card = queue[i]
@@ -89,8 +89,7 @@ export default function Write({ id }: { id: string }) {
   }
 
   const clearFeedback = () => {
-    pendingWrong.current?.()
-    pendingWrong.current = null
+    settleMiss()
     setVerdict(null); setTyped('')
   }
   const next = () => { clearFeedback(); setI(v => v + 1) }
@@ -150,7 +149,7 @@ export default function Write({ id }: { id: string }) {
             ref={inputRef} className="input input-lg" value={typed} disabled={!!verdict}
             placeholder={askDef ? 'What term is this?' : 'What does it mean?'}
             onChange={e => setTyped(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') verdict ? next() : check() }}
+            onKeyDown={e => { if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); check() } }}
           />
 
           {!verdict ? (
@@ -187,7 +186,7 @@ export default function Write({ id }: { id: string }) {
               </div>
 
               <div className="row g8 mt12">
-                <button className="btn btn-primary btn-lg grow" onClick={next} autoFocus>Continue</button>
+                <button className="btn btn-primary btn-lg grow" onClick={next} onKeyDown={ignoreHeldKey} autoFocus>Continue</button>
                 {verdict === 'wrong' && (
                   <button className="btn btn-lg" onClick={override} title="Count this as correct">
                     I was right

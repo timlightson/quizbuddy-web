@@ -191,7 +191,7 @@ export default function TestMode({ id }: { id: string }) {
       >
         <div className="field mb20">
           <label className="label">Questions</label>
-          <input className="input num" type="number" min={1} max={pool.length}
+          <input className="input num" aria-label="Number of questions" type="number" min={1} max={pool.length}
                  value={count}
                  onChange={e => setCount(Math.max(1, Math.min(pool.length, +e.target.value || 10)))} />
           <div className="hint">Up to {pool.length} available.</div>
